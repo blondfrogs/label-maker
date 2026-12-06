@@ -88,6 +88,7 @@ const COLUMN_FIELDS = [
     ['state', 'State / County'],
     ['postalCode', 'ZIP / Postcode'],
     ['country', 'Country'],
+    ['cityState', 'City and State (one column)'],
     ['cityStateZip', 'City, State and ZIP (one column)']
 ];
 

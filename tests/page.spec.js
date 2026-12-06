@@ -18,6 +18,26 @@ test('the content security policy blocks injected inline script', async ({ page 
     expect(ran).toBeUndefined();
 });
 
+test('the page describes itself to search engines and AI assistants', async ({ page }) => {
+    const description = await page.getAttribute('meta[name="description"]', 'content');
+    expect(description.length).toBeGreaterThan(80);
+    expect(description.length).toBeLessThanOrEqual(200);
+    expect(await page.getAttribute('meta[property="og:description"]', 'content')).toBe(description);
+
+    const data = JSON.parse(await page.textContent('script[type="application/ld+json"]'));
+    expect(data['@type']).toBe('WebApplication');
+    expect(data.description).toBe(description);
+
+    // llms.txt is served, linked from the page, and lists every label template the app offers
+    const href = await page.getAttribute('link[rel="alternate"][type="text/plain"]', 'href');
+    const response = await page.request.get(new URL(href, page.url()).toString());
+    expect(response.ok()).toBe(true);
+    const text = await response.text();
+    const templates = await page.evaluate(() => [...Object.keys(US_TEMPLATES), ...Object.keys(UK_TEMPLATES)]);
+    expect(templates.length).toBeGreaterThan(10);
+    for (const template of templates) expect(text, `llms.txt mentions ${template}`).toContain(template);
+});
+
 test('the footer shows the current year', async ({ page }) => {
     await expect(page.locator('#copyrightYear')).toHaveText(String(new Date().getFullYear()));
 });

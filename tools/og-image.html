@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<!-- Source for og-image.png, the picture shown when the site's link is shared.
+     To regenerate: open this file in a browser window sized 1200 x 630 and take a
+     screenshot, or run tools/make-og-image.mjs (see README). -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Share image</title>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1200px; height: 630px; overflow: hidden; }
+    body {
+        display: flex;
+        align-items: center;
+        gap: 56px;
+        padding: 0 72px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        color: white;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+    .text { flex: 1; }
+    .badge {
+        display: inline-block;
+        padding: 8px 18px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.2);
+        font-size: 24px;
+        font-weight: 600;
+        letter-spacing: 0.3px;
+    }
+    h1 { margin-top: 26px; font-size: 76px; line-height: 1.04; font-weight: 800; letter-spacing: -1.5px; }
+    p { margin-top: 26px; font-size: 31px; line-height: 1.35; opacity: 0.95; }
+    .points { margin-top: 30px; font-size: 25px; font-weight: 600; opacity: 0.95; }
+    .sheet {
+        flex: none;
+        width: 372px;
+        height: 482px;
+        padding: 22px 12px;
+        border-radius: 10px;
+        background: white;
+        box-shadow: 0 30px 70px rgba(30, 20, 70, 0.45);
+        transform: rotate(3deg);
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: repeat(10, minmax(0, 1fr));
+        gap: 5px 7px;
+    }
+    .label { min-height: 0; overflow: hidden; border: 1.5px solid #cfd4e2; border-radius: 6px; padding: 7px 8px 0; }
+    .label i { display: block; height: 4px; border-radius: 3px; background: #c9cee0; margin-bottom: 4px; }
+    .label i:first-child { width: 72%; height: 5px; background: #5b6cd9; }
+    .label i:nth-child(2) { width: 88%; }
+    .label i:nth-child(3) { width: 60%; }
+</style>
+</head>
+<body>
+    <div class="text">
+        <span class="badge">Free · No sign-up</span>
+        <h1>Address Label Maker</h1>
+        <p>Turn a spreadsheet of addresses into a print&#8209;ready PDF for Avery and compatible labels.</p>
+        <div class="points">CSV · Excel · Google Sheets &nbsp;→&nbsp; PDF</div>
+    </div>
+    <div class="sheet" id="sheet"></div>
+    <script>
+        // 3 x 10 labels, like the most common address sheet
+        const sheet = document.getElementById('sheet');
+        for (let i = 0; i < 30; i++) {
+            const label = document.createElement('div');
+            label.className = 'label';
+            label.innerHTML = '<i></i><i></i><i></i>';
+            sheet.appendChild(label);
+        }
+    </script>
+</body>
+</html>

@@ -28,6 +28,15 @@ test('the page describes itself to search engines and AI assistants', async ({ p
     expect(data['@type']).toBe('WebApplication');
     expect(data.description).toBe(description);
 
+    // The share image is a 1200 x 630 PNG in this repository, referenced by its public address
+    const image = await page.getAttribute('meta[property="og:image"]', 'content');
+    expect(image).toBe('https://blondfrogs.github.io/label-maker/og-image.png');
+    expect(await page.getAttribute('meta[name="twitter:image"]', 'content')).toBe(image);
+    const picture = await page.request.get(new URL('og-image.png', page.url()).toString());
+    expect(picture.headers()['content-type']).toBe('image/png');
+    const bytes = await picture.body();
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1200, 630]);
+
     // llms.txt is served, linked from the page, and lists every label template the app offers
     const href = await page.getAttribute('link[rel="alternate"][type="text/plain"]', 'href');
     const response = await page.request.get(new URL(href, page.url()).toString());

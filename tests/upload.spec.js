@@ -110,3 +110,38 @@ test('manual entry adds an address and makes a PDF', async ({ page }) => {
     const pdf = await download(page, '#downloadButton');
     expect(pdf.data.subarray(0, 5).toString()).toBe('%PDF-');
 });
+
+// What the PDF code draws for some addresses on the chosen template: each piece of text with
+// how far it starts from the left edge of its label, in inches
+const drawnText = (page, csv, template = '8160') => page.evaluate(async ([csv, template]) => {
+    currentTemplate = template;
+    const t = TEMPLATES[template];
+    const ops = [];
+    await generateLabelsPDF(parseData(csv), { drawOps: ops });
+    return ops.filter(op => op.type === 'text').map(op => {
+        const column = Math.round((op.x - t.sideMargin) / t.hPitch - 0.2);
+        return { text: op.text, column, inset: Math.round((op.x - (t.sideMargin + column * t.hPitch)) * 1000) / 1000, size: op.size };
+    });
+}, [csv, template]);
+
+test('text keeps an eighth of an inch from the left edge of every label', async ({ page }) => {
+    const rows = Array.from({ length: 6 }, (_, i) => `Person ${i},${i} Main St,Provo,UT,84601`).join('\n');
+    for (const template of ['8160', '5167', '5163']) {
+        const text = await drawnText(page, 'Fullname,Address,City,State,Zip\n' + rows, template);
+        expect(text.length).toBeGreaterThan(0);
+        for (const item of text) expect(item.inset, `${template} column ${item.column}: ${item.text}`).toBe(0.125);
+    }
+});
+
+test('a long name is printed slightly smaller rather than broken over two lines', async ({ page }) => {
+    const text = await drawnText(page, 'Fullname,Address,City,State,Zip\nCurtis & Karianne Hutchingson-Smith,178 N 400 E ST,American Fork,UT,84003\nAnn Lee,1 A St,Provo,UT,84601');
+    const long = text.filter(item => item.column === 0);
+    const short = text.filter(item => item.column === 1);
+    expect(long.map(item => item.text)).toEqual(['Curtis & Karianne Hutchingson-Smith', '178 N 400 E ST', 'American Fork, UT 84003']);
+    expect(Math.max(...long.map(item => item.size))).toBeLessThan(Math.max(...short.map(item => item.size)));
+
+    // A name that cannot fit even when smaller still wraps, and nothing is lost
+    const huge = await drawnText(page, 'Fullname,Address,City,State,Zip\nThe Honourable Maximilian Featherstonehaugh-Cholmondeley III,1 A St,Provo,UT,84601');
+    expect(huge.length).toBeGreaterThan(3);
+    expect(huge.map(item => item.text).join(' ')).toContain('Cholmondeley III');
+});

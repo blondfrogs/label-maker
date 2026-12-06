@@ -57,6 +57,11 @@ const ROLL_TEMPLATES = {
     [ROLL_CUSTOM_KEY]: rollTemplate(4, 2.25, 'Custom size')
 };
 
+// How far text and icons stay from the left and right edges of a label, in
+// inches. Printers drift by up to about 1/16", so this leaves the same again
+// as visible margin. (Top and bottom use a smaller gap; text is centred there.)
+const LABEL_SIDE_PADDING = 0.125;
+
 // Combined templates object (will be updated based on region)
 let TEMPLATES = { ...US_TEMPLATES, ...ROLL_TEMPLATES };
 

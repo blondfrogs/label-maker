@@ -26,24 +26,25 @@ A completely free, web-based tool to generate address labels for Avery and compa
 
 ## How to Use
 
-### Method 1: Upload a File
-1. Select your label template from the dropdown
-2. Drag and drop your CSV, TSV or Excel file (or click to browse)
-3. Download the generated PDF
-4. Print at 100% scale
+The page has three steps.
 
-### Method 2: Google Sheets link
-1. In Google Sheets, click Share and set General access to "Anyone with the link"
-2. Copy the link while the tab with your addresses is open
-3. Paste it into the "Or load a Google Sheet from its link" box and click Load
+### 1. Add your addresses
 
-Private sheets cannot be read; download them as CSV or Excel and upload the file instead.
+Pick one of the tabs:
 
-### Method 3: Manual Entry
-1. Select your label template
-2. Click "Manual Entry" tab
-3. Type addresses one at a time
-4. Generate PDF when ready
+- **Upload File** - drag and drop a CSV, TSV or Excel file (or click to browse). You can also paste the link to a Google Sheet: in Google Sheets click Share, set General access to "Anyone with the link", copy the link while the tab with your addresses is open, paste it in and click Load. Private sheets cannot be read; download them as CSV or Excel and upload the file instead.
+- **Manual Entry** - type addresses one at a time.
+- **Return Address** - fill in one address to get a full sheet of identical labels, optionally with an icon, emoji or your own image.
+
+Uploaded addresses appear in a review list where each can be edited or deleted. Addresses that look incomplete (no street, no ZIP...) are flagged. "How your columns were read" shows which column was used for each part of the address; if the app had to guess, it opens automatically so you can correct it.
+
+### 2. Choose your labels
+
+Choose the paper size and label template. "More options" holds the font and Skip Labels, which leaves the first few positions blank so a partly used sheet can be finished; a small picture shows which positions will be skipped.
+
+### 3. Check and download
+
+A preview shows each page exactly as the PDF lays it out, and updates as you change anything above. Click **Download PDF**, then print at 100% scale. Your list stays in place, so you can change the template or font and download again.
 
 ## File Format
 

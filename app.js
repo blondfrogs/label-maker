@@ -4,7 +4,6 @@
 // US Templates (Letter paper: 8.5" x 11")
 const US_TEMPLATES = {
     '8160': { width: 2.625, height: 1.0, topMargin: 0.5, sideMargin: 0.19, hPitch: 2.75, vPitch: 1.0, cols: 3, rows: 10, name: 'Avery 8160/5160 - Standard Address', desc: '1" × 2⅝", 30 per sheet', popular: true },
-    '5160': { width: 2.625, height: 1.0, topMargin: 0.5, sideMargin: 0.19, hPitch: 2.75, vPitch: 1.0, cols: 3, rows: 10, name: 'Avery 5160 - Standard Address', desc: '1" × 2⅝", 30 per sheet' },
     '5162': { width: 4.0, height: 1.33, topMargin: 0.5, sideMargin: 0.16, hPitch: 4.19, vPitch: 1.33, cols: 2, rows: 7, name: 'Avery 5162/8162 - Wide Address', desc: '1⅓" × 4", 14 per sheet' },
     '5167': { width: 1.75, height: 0.5, topMargin: 0.5, sideMargin: 0.28, hPitch: 2.06, vPitch: 0.5, cols: 4, rows: 20, name: 'Avery 5167/8167 - Return Address', desc: '½" × 1¾", 80 per sheet' },
     '5161': { width: 4.0, height: 1.0, topMargin: 0.5, sideMargin: 0.16, hPitch: 4.19, vPitch: 1.0, cols: 2, rows: 10, name: 'Avery 5161/8161 - Large Address', desc: '1" × 4", 20 per sheet' },
@@ -73,48 +72,10 @@ const PRESET_ICONS = {
     flower: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0-14C9.5 2 8 4.5 8 6c0 1.2.5 2.3 1.3 3A6 6 0 0 0 6 12c0 1.2.3 2.3 1 3.3-.8.7-1.3 1.8-1.3 3 0 2.5 1.5 5 4.3 5 1.5 0 2.7-1 3.3-1.7.6.7 1.8 1.7 3.3 1.7 2.8 0 4.3-2.5 4.3-5 0-1.2-.5-2.3-1.3-3 .7-1 1-2.1 1-3.3a6 6 0 0 0-3.3-5.3c.8-.7 1.3-1.8 1.3-3 0-2.5-1.5-5-4.3-5-1.5 0-2.7 1-3.3 1.7-.6-.7-1.8-1.7-3.3-1.7z'
 };
 
-// Toggle style options section
-function toggleStyleOptions(section = 'return') {
-    const prefix = section === 'global' ? 'global' : '';
-    const contentId = prefix ? 'globalStyleOptionsContent' : 'styleOptionsContent';
-    const toggleId = prefix ? 'globalStyleOptionsToggle' : 'styleOptionsToggle';
-    const selectedId = prefix ? 'globalStyleOptionsSelected' : 'styleOptionsSelected';
-
-    const content = document.getElementById(contentId);
-    const toggle = document.getElementById(toggleId);
-    const selected = document.getElementById(selectedId);
-
-    if (!content || !toggle) return;
-
-    content.classList.toggle('active');
-    const isActive = content.classList.contains('active');
-    toggle.textContent = isActive ? '−' : '+';
-    // Hide selected font text when expanded, show when collapsed
-    if (selected) {
-        selected.style.display = isActive ? 'none' : 'inline';
-    }
-}
-
-// Update font from global selector and sync to return section
+// The font picker changed
 function updateFontFromGlobal() {
-    const globalSelect = document.getElementById('globalFontSelect');
-    const returnSelect = document.getElementById('fontSelect');
-    if (globalSelect && returnSelect) {
-        returnSelect.value = globalSelect.value;
-    }
-    updateFontPreview();
     updateGlobalFontPreview();
-}
-
-// Update font from return section selector and sync to global
-function updateFontFromReturn() {
-    const globalSelect = document.getElementById('globalFontSelect');
-    const returnSelect = document.getElementById('fontSelect');
-    if (globalSelect && returnSelect) {
-        globalSelect.value = returnSelect.value;
-    }
-    updateFontPreview();
-    updateGlobalFontPreview();
+    updateLabelPreview();
 }
 
 // Update global font preview text
@@ -209,42 +170,10 @@ function setIconPosition(position) {
     updateLabelPreview();
 }
 
-// Get selected font (check both selectors, they should be in sync)
+// Get selected font
 function getSelectedFont() {
-    const select = document.getElementById('fontSelect');
-    const globalSelect = document.getElementById('globalFontSelect');
-    return (select && select.value) || (globalSelect && globalSelect.value) || 'helvetica';
-}
-
-// Update font preview text to show selected font
-function updateFontPreview() {
-    const select = document.getElementById('fontSelect');
-    const previewText = document.getElementById('fontPreviewText');
-    const selectedText = document.getElementById('styleOptionsSelected');
-    if (!select) return;
-
-    const fontMap = {
-        'helvetica': 'Helvetica, Arial, sans-serif',
-        'times': '"Times New Roman", Times, serif',
-        'courier': '"Courier New", Courier, monospace'
-    };
-
-    const fontNames = {
-        'helvetica': 'Helvetica',
-        'times': 'Times New Roman',
-        'courier': 'Courier'
-    };
-
-    if (previewText) {
-        previewText.style.fontFamily = fontMap[select.value] || fontMap['helvetica'];
-    }
-
-    // Update the header text to show selected font
-    if (selectedText) {
-        selectedText.textContent = '(' + (fontNames[select.value] || 'Helvetica') + ')';
-    }
-
-    updateLabelPreview();
+    const select = document.getElementById('globalFontSelect');
+    return (select && select.value) || 'helvetica';
 }
 
 const MAX_SVG_BYTES = 1024 * 1024;
@@ -331,29 +260,29 @@ function setupCustomIconUpload() {
             let blob;
             if (isSvgFile(file)) {
                 if (file.size > MAX_SVG_BYTES) {
-                    alert('That SVG is too large. Please use a file under 1 MB.');
+                    showStatus('That SVG is too large. Please use a file under 1 MB.', 'error');
                     return;
                 }
                 const svgText = prepareSvgForRaster(await file.text());
                 if (!svgText) {
-                    alert('Error loading SVG. Please make sure it\'s a valid SVG file.');
+                    showStatus('Could not load that SVG. Please make sure it is a valid SVG file.', 'error');
                     return;
                 }
                 blob = new Blob([svgText], { type: 'image/svg+xml' });
             } else if (isRasterImageFile(file)) {
                 if (file.size > MAX_IMAGE_BYTES) {
-                    alert('That image is too large. Please use a file under 5 MB.');
+                    showStatus('That image is too large. Please use a file under 5 MB.', 'error');
                     return;
                 }
                 blob = file;
             } else {
-                alert('Please choose an SVG, PNG or JPG image.');
+                showStatus('Please choose an SVG, PNG or JPG image.', 'error');
                 return;
             }
 
             const dataUrl = await rasterizeImage(blob);
             if (!dataUrl) {
-                alert('Error loading image. Please make sure it\'s a valid SVG, PNG or JPG file.');
+                showStatus('Could not load that image. Please make sure it is a valid SVG, PNG or JPG file.', 'error');
                 return;
             }
 
@@ -374,7 +303,7 @@ function setupCustomIconUpload() {
             updateLabelPreview();
         } catch (error) {
             console.error('Error reading image file:', error);
-            alert('Error reading file. Please try again.');
+            showStatus('Could not read that file. Please try again.', 'error');
         }
     });
 }
@@ -574,6 +503,7 @@ let iconCache = {};
 
 // Update the label preview
 function updateLabelPreview() {
+    scheduleSheetPreview();
     const preview = document.getElementById('labelPreview');
     const previewText = document.getElementById('previewText');
     const previewIcon = document.getElementById('previewIcon');
@@ -992,6 +922,7 @@ templateSelect.addEventListener('change', (e) => {
     updateUploadPreviewStats();
     updateReturnTemplateInfo();
     updateSkipLabelsMax();
+    updateSkipExample();
     updateLabelPreview();
 });
 
@@ -999,7 +930,76 @@ templateSelect.addEventListener('change', (e) => {
 function getSkipCount() {
     const skipInput = document.getElementById('skipLabels');
     const value = parseInt(skipInput.value, 10);
-    return isNaN(value) || value < 0 ? 0 : value;
+    if (isNaN(value) || value < 0) return 0;
+    // Never skip the whole sheet, even if a larger number is typed in
+    const template = TEMPLATES[currentTemplate];
+    return template ? Math.min(value, template.cols * template.rows - 1) : value;
+}
+
+// Draw the little picture that explains Skip Labels: the top of the chosen
+// sheet with the skipped positions marked as used and the rest numbered in
+// printing order. With Skip Labels at 0 it shows an example of skipping 4.
+function updateSkipExample() {
+    const svg = document.getElementById('skipExampleSvg');
+    const caption = document.getElementById('skipExampleCaption');
+    const template = TEMPLATES[currentTemplate];
+    if (!svg || !caption || !template) return;
+
+    const total = template.cols * template.rows;
+    const actual = getSkipCount();
+    const skipped = actual > 0 ? actual : Math.min(4, total - 1);
+
+    // Show enough rows to include the first few printed labels
+    const rows = Math.min(template.rows, Math.max(3, Math.ceil((skipped + 1) / template.cols) + 1));
+    const cellWidth = 270 / template.cols;
+    const cellHeight = Math.max(18, Math.min(cellWidth * (template.height / template.width), 60));
+    const gap = 5;
+    const width = 270 + gap * (template.cols + 1);
+    const height = rows * cellHeight + gap * (rows + 1) + (rows < template.rows ? 8 : 0);
+
+    const make = (name, attributes, text) => {
+        const element = document.createElementNS('http://www.w3.org/2000/svg', name);
+        for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+        if (text !== undefined) element.textContent = text;
+        return element;
+    };
+
+    svg.textContent = '';
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    svg.setAttribute('width', width);
+    svg.setAttribute('height', height);
+    svg.appendChild(make('rect', { x: 0.5, y: 0.5, width: width - 1, height: height - 1, rx: 4, fill: '#ffffff', stroke: '#d5d9e0' }));
+
+    const fontSize = Math.min(12, cellHeight * 0.55);
+    for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < template.cols; col++) {
+            const index = row * template.cols + col;
+            const used = index < skipped;
+            const x = gap + col * (cellWidth + gap);
+            const y = gap + row * (cellHeight + gap);
+            svg.appendChild(make('rect', {
+                x, y, width: cellWidth, height: cellHeight, rx: 3,
+                fill: used ? '#e3e6eb' : '#eef1ff',
+                stroke: used ? '#b9bfc9' : '#667eea',
+                'stroke-dasharray': used ? '3 2' : 'none'
+            }));
+            svg.appendChild(make('text', {
+                x: x + cellWidth / 2, y: y + cellHeight / 2, 'text-anchor': 'middle', 'dominant-baseline': 'central',
+                'font-size': fontSize, 'font-family': 'Helvetica, Arial, sans-serif',
+                fill: used ? '#8a919c' : '#3f51b5', 'font-weight': used ? 'normal' : 'bold'
+            }, used ? 'used' : `Label ${index - skipped + 1}`));
+        }
+    }
+
+    const ordinal = n => {
+        const lastTwo = n % 100;
+        if (lastTwo >= 11 && lastTwo <= 13) return n + 'th';
+        return n + (['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+    };
+    const blank = `${skipped} position${skipped !== 1 ? 's' : ''}`;
+    caption.textContent = actual > 0
+        ? `The first ${blank} (grey) will be left blank and printing starts at the ${ordinal(skipped + 1)}. Positions are counted left to right, then down.`
+        : `Example: if the first ${blank} on your sheet are already used, set Skip Labels to ${skipped}. They are left blank and printing starts at the ${ordinal(skipped + 1)}. Positions are counted left to right, then down.`;
 }
 
 // Update skip labels max based on template
@@ -1024,6 +1024,7 @@ function resetSkipLabels() {
         skipInput.value = 0;
         updateManualStats();
         updateUploadPreviewStats();
+        updateSkipExample();
     }
 }
 
@@ -1063,6 +1064,8 @@ function setRegion(region) {
     updateFormLabels();
     updateUploadEditFormLabels();
     updateFormatExample();
+    updateSkipLabelsMax();
+    updateSkipExample();
 }
 
 // Update template dropdown based on current region
@@ -1192,6 +1195,30 @@ function showUpdatedDate() {
     holder.hidden = false;
 }
 
+// Highlight any of the given inputs that are empty. Returns true when all are
+// filled in; otherwise focuses the first empty one and explains.
+function checkRequiredFields(ids) {
+    let firstMissing = null;
+    for (const id of ids) {
+        const input = document.getElementById(id);
+        const missing = !input.value.trim();
+        setFieldError(input, missing);
+        if (missing && !firstMissing) firstMissing = input;
+    }
+    if (firstMissing) {
+        firstMissing.focus();
+        showStatus('Please fill in the highlighted fields.', 'error');
+        return false;
+    }
+    return true;
+}
+
+function setFieldError(input, hasError) {
+    input.classList.toggle('field-error', hasError);
+    if (hasError) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+}
+
 // Buttons and inputs declare what they do with data-click / data-change
 // attributes instead of inline onclick="..." handlers, so the page can run
 // under a Content-Security-Policy that blocks inline script.
@@ -1214,17 +1241,17 @@ const CLICK_ACTIONS = {
     saveAddress: () => saveAddress(),
     cancelEdit: () => cancelEdit(),
     cancelPreview: () => cancelPreview(),
-    generateFromPreview: () => generateFromPreview(),
     exportUploadedAddressesCSV: () => exportUploadedAddressesCSV(),
     clearAllAddresses: () => clearAllAddresses(),
-    generateFromManual: () => generateFromManual(),
     exportManualAddressesCSV: () => exportManualAddressesCSV(),
     toggleIconOptions: () => toggleIconOptions(),
     toggleEmojiPicker: () => toggleEmojiPicker(),
     clearEmoji: () => clearEmoji(),
     clearCustomIcon: () => clearCustomIcon(),
     resetIconPosition: () => resetIconPosition(),
-    generateReturnLabels: () => generateReturnLabels(),
+    downloadPdf: () => downloadPdf(),
+    previewPrevPage: () => changeSheetPreviewPage(-1),
+    previewNextPage: () => changeSheetPreviewPage(1),
     clearReturnForm: () => clearReturnForm(),
     forgetSavedData: () => forgetSavedData(),
     loadSheetLink: () => loadSheetLink()
@@ -1232,7 +1259,6 @@ const CLICK_ACTIONS = {
 
 const CHANGE_ACTIONS = {
     updateFontFromGlobal: () => updateFontFromGlobal(),
-    updateFontFromReturn: () => updateFontFromReturn(),
     updateUploadPreviewStats: () => updateUploadPreviewStats(),
     updateManualStats: () => updateManualStats(),
     setIconColor: value => setIconColor(value),
@@ -1278,6 +1304,13 @@ function setupActionHandlers() {
         }
     });
 
+    // A highlighted field stops being highlighted once something is typed in it
+    document.addEventListener('input', (e) => {
+        if (e.target.classList && e.target.classList.contains('field-error') && e.target.value.trim()) {
+            setFieldError(e.target, false);
+        }
+    });
+
     document.addEventListener('change', (e) => {
         const el = e.target.closest('[data-change]');
         if (!el) return;
@@ -1314,6 +1347,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updateReturnTemplateInfo();
     updateSkipLabelsMax();
     setupSkipLabelsListener();
+    updateSkipExample();
     setupCustomIconUpload();
     preloadIcons();
     setupReturnAddressPreviewListeners();
@@ -1333,12 +1367,7 @@ window.addEventListener('load', () => {
 
 // Setup listeners for style options to update preview
 function setupStyleOptionListeners() {
-    // Font select - initialize preview and add listener
-    const fontSelect = document.getElementById('fontSelect');
     const globalFontSelect = document.getElementById('globalFontSelect');
-    if (fontSelect) {
-        updateFontPreview(); // Initialize font preview on load
-    }
     if (globalFontSelect) {
         updateGlobalFontPreview(); // Initialize global font preview on load
     }
@@ -1370,6 +1399,7 @@ function setupSkipLabelsListener() {
         skipInput.addEventListener('input', () => {
             updateManualStats();
             updateUploadPreviewStats();
+            updateSkipExample();
         });
     }
 }
@@ -1540,48 +1570,6 @@ function getReturnAddressFromForm() {
     };
 }
 
-// Generate return address labels (full sheet)
-async function generateReturnLabels() {
-    const returnAddress = getReturnAddressFromForm();
-    if (!returnAddress) {
-        alert('Please fill in all required fields (marked with *)');
-        return;
-    }
-
-    // Save for next time
-    saveReturnAddressToStorage();
-
-    const template = TEMPLATES[currentTemplate];
-    const labelsPerPage = template.cols * template.rows;
-    const skipCount = getSkipCount();
-
-    // Fill remaining positions after skip with the same address
-    const fillCount = labelsPerPage - skipCount;
-    let addressesToPrint = Array(fillCount).fill(returnAddress);
-
-    // Prepend empty entries for skipped labels
-    if (skipCount > 0) {
-        addressesToPrint = [...Array(skipCount).fill(null), ...addressesToPrint];
-    }
-
-    showStatus(`Generating ${fillCount} return address labels (skipping ${skipCount})...`, 'processing');
-
-    try {
-        const pdf = await generateLabelsPDF(addressesToPrint);
-        pdf.save(`${currentTemplate}-return-labels.pdf`);
-
-        let successMsg = `✓ Success! Generated ${fillCount} return address labels (1 page).`;
-        if (skipCount > 0) {
-            successMsg += ` Skipped first ${skipCount} position${skipCount > 1 ? 's' : ''}.`;
-        }
-        successMsg += ' PDF download started.';
-        showStatus(successMsg + pdfFontNote, 'success');
-    } catch (error) {
-        console.error(error);
-        showStatus('Error generating labels: ' + error.message, 'error');
-    }
-}
-
 // Clear return address form
 function clearReturnForm() {
     document.getElementById('returnTitle').value = '';
@@ -1596,9 +1584,11 @@ function clearReturnForm() {
     document.getElementById('returnState').value = '';
     document.getElementById('returnPostalCode').value = '';
     document.getElementById('returnCountry').value = '';
+    document.querySelectorAll('#returnSection .field-error').forEach(input => setFieldError(input, false));
     try {
         localStorage.removeItem(RETURN_STORAGE_KEY);
     } catch (e) {}
+    updateLabelPreview();
 }
 
 // Remove every address this browser has remembered (manual, uploaded and return)
@@ -1647,6 +1637,9 @@ function switchTab(tab) {
 
     // A message about one tab should not linger on another
     status.style.display = 'none';
+
+    sheetPreviewPage = 0;
+    scheduleSheetPreview();
 }
 
 // File upload handlers
@@ -1797,12 +1790,48 @@ function mapHeaderColumns(headerRow) {
     return columns;
 }
 
+// Guess which column is which from position alone, for files whose headings
+// are not recognised: name, street, then city / state / ZIP.
+function guessColumnsByPosition(headerRow) {
+    const count = headerRow.length;
+    const looksExpanded = headerRow.some(heading => /first|last|postal|address 1/i.test(heading));
+
+    if (looksExpanded && count >= 7) {
+        // Title, First, Last, Suffix, Address 1, Address 2, City, State, Postal Code, Country
+        const fields = ['title', 'firstName', 'lastName', 'suffix', 'address1', 'address2', 'city', 'state', 'postalCode', 'country'];
+        const columns = {};
+        fields.forEach((field, index) => {
+            if (index < count) columns[field] = index;
+        });
+        return columns;
+    }
+    if (count === 3) return { fullname: 0, address1: 1, cityStateZip: 2 };
+    if (count === 4) return { fullname: 0, address1: 1, city: 2, postalCode: 3 };
+    if (count === 5) return { fullname: 0, address1: 1, city: 2, state: 3, postalCode: 4 };
+    if (count >= 6) return { fullname: 0, address1: 1, city: 2, state: 3, postalCode: 4, country: 5 };
+    return {};
+}
+
+// Decide which column holds which field: by heading when the headings are
+// recognised, otherwise by position (guessed: true).
+function resolveColumns(headerRow) {
+    const columns = mapHeaderColumns(headerRow);
+    const hasName = columns.fullname !== undefined || columns.firstName !== undefined || columns.lastName !== undefined;
+    const hasPlace = columns.city !== undefined || columns.postalCode !== undefined || columns.cityStateZip !== undefined;
+    if (hasName && columns.address1 !== undefined && hasPlace) {
+        return { columns, guessed: false };
+    }
+    return { columns: guessColumnsByPosition(headerRow), guessed: true };
+}
+
 function parseData(content) {
     return parseRows(parseDelimited(content));
 }
 
-// Turn rows of cells (first row = headings) into address objects
-function parseRows(rows) {
+// Turn rows of cells (first row = headings) into address objects.
+// columnsOverride ({ field: columnIndex }) replaces the automatic column
+// matching when the user has corrected it.
+function parseRows(rows, columnsOverride = null) {
     if (rows.length < 2) return [];
 
     const headerParts = rows[0].map(p => p.toLowerCase());
@@ -1815,8 +1844,10 @@ function parseRows(rows) {
         h === 'state' || h.includes('zip')
     );
 
-    // Auto-switch region if we detect a clear match
-    if (hasUKHeaders && !hasUSHeaders && currentRegion === 'US') {
+    // Auto-switch region if we detect a clear match (only when the file is first read)
+    if (columnsOverride) {
+        // keep the paper size the user has now
+    } else if (hasUKHeaders && !hasUSHeaders && currentRegion === 'US') {
         setRegion('UK');
         showStatus('Detected UK/EU format - automatically switched to A4 templates.', 'success');
     } else if (hasUSHeaders && !hasUKHeaders && currentRegion === 'UK') {
@@ -1829,89 +1860,205 @@ function parseRows(rows) {
         (headerParts[col] || '').includes('zip') && /^\d{3,4}$/.test(cell) ? cell.padStart(5, '0') : cell
     ));
 
-    // Preferred: read each column by its heading, so column order does not matter
-    const columns = mapHeaderColumns(rows[0]);
-    const hasName = columns.fullname !== undefined || columns.firstName !== undefined || columns.lastName !== undefined;
+    const columns = columnsOverride || resolveColumns(rows[0]).columns;
     const hasPlace = columns.city !== undefined || columns.postalCode !== undefined;
 
-    if (hasName && columns.address1 !== undefined && (hasPlace || columns.cityStateZip !== undefined)) {
-        return dataRows.map(row => {
-            const get = field => (columns[field] === undefined ? '' : row[columns[field]] || '');
+    return dataRows.map(row => {
+        const get = field => (columns[field] === undefined ? '' : row[columns[field]] || '');
 
-            if (!hasPlace) {
-                // Simple format: one combined "City State Zip" column
-                const fullname = get('fullname') || [get('title'), get('firstName'), get('lastName'), get('suffix')].filter(Boolean).join(' ');
-                const address = [get('address1'), get('address2')].filter(Boolean).join(' ');
-                const cityStateZip = get('cityStateZip');
-                return (fullname || address || cityStateZip) ? { fullname, address, cityStateZip } : null;
-            }
+        if (!hasPlace) {
+            // Simple format: one combined "City State Zip" column
+            const fullname = get('fullname') || [get('title'), get('firstName'), get('lastName'), get('suffix')].filter(Boolean).join(' ');
+            const address = [get('address1'), get('address2')].filter(Boolean).join(' ');
+            const cityStateZip = get('cityStateZip');
+            return (fullname || address || cityStateZip) ? { fullname, address, cityStateZip } : null;
+        }
 
-            let firstName = get('firstName');
-            let lastName = get('lastName');
-            if (!firstName && !lastName && get('fullname')) {
-                // A single name column: first word is the first name, the rest the last name
-                const nameParts = get('fullname').split(/\s+/);
-                firstName = nameParts[0];
-                lastName = nameParts.slice(1).join(' ');
-            }
+        let firstName = get('firstName');
+        let lastName = get('lastName');
+        if (!firstName && !lastName && get('fullname')) {
+            // A single name column: first word is the first name, the rest the last name
+            const nameParts = get('fullname').split(/\s+/);
+            firstName = nameParts[0];
+            lastName = nameParts.slice(1).join(' ');
+        }
 
-            const address = {
-                title: get('title'),
-                firstName,
-                lastName,
-                suffix: get('suffix'),
-                address1: get('address1'),
-                address2: get('address2'),
-                address2SameLine: false,
-                city: get('city'),
-                state: get('state'),
-                postalCode: get('postalCode'),
-                country: get('country')
-            };
-            const hasContent = Object.values(address).some(value => value !== '' && value !== false);
-            return hasContent ? address : null;
-        }).filter(item => item !== null);
+        const address = {
+            title: get('title'),
+            firstName,
+            lastName,
+            suffix: get('suffix'),
+            address1: get('address1'),
+            address2: get('address2'),
+            address2SameLine: false,
+            city: get('city'),
+            state: get('state'),
+            postalCode: get('postalCode'),
+            country: get('country')
+        };
+        const hasContent = Object.values(address).some(value => value !== '' && value !== false);
+        return hasContent ? address : null;
+    }).filter(item => item !== null);
+}
+
+// ---------- "How your columns were read" panel ----------
+
+const COLUMN_FIELDS = [
+    ['title', 'Title'],
+    ['firstName', 'First name'],
+    ['lastName', 'Last name'],
+    ['suffix', 'Suffix'],
+    ['fullname', 'Full name (one column)'],
+    ['address1', 'Address line 1'],
+    ['address2', 'Address line 2'],
+    ['city', 'City'],
+    ['state', 'State / County'],
+    ['postalCode', 'ZIP / Postcode'],
+    ['country', 'Country'],
+    ['cityStateZip', 'City, State and ZIP (one column)']
+];
+
+// The rows of the file or sheet that was last loaded (null once it is cleared
+// or after a page reload), and which of its columns is used for each field.
+let uploadedRows = null;
+let uploadedColumns = null;
+
+function setUploadedRows(rows) {
+    const panel = document.getElementById('columnMap');
+    uploadedRows = rows;
+    if (!rows) {
+        uploadedColumns = null;
+        if (panel) panel.hidden = true;
+        return;
+    }
+    const resolved = resolveColumns(rows[0]);
+    uploadedColumns = { ...resolved.columns };
+    renderColumnMap(resolved.guessed);
+}
+
+function columnLetter(index) {
+    return index < 26 ? String.fromCharCode(65 + index) : 'Column ' + (index + 1);
+}
+
+function renderColumnMap(guessed) {
+    const panel = document.getElementById('columnMap');
+    const grid = document.getElementById('columnMapGrid');
+    const note = document.getElementById('columnMapNote');
+    if (!panel || !grid || !uploadedRows) return;
+
+    note.textContent = guessed
+        ? 'We did not recognise your column headings, so we guessed from their order. Please check these and correct any that are wrong.'
+        : 'Matched from your column headings. Change any that are wrong.';
+    note.classList.toggle('column-map-warning', guessed);
+
+    const headings = uploadedRows[0];
+    const firstRow = uploadedRows[1] || [];
+    grid.textContent = '';
+
+    for (const [field, label] of COLUMN_FIELDS) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'column-map-field';
+
+        const labelElement = document.createElement('label');
+        labelElement.htmlFor = 'columnMap-' + field;
+        labelElement.textContent = label;
+
+        const select = document.createElement('select');
+        select.id = 'columnMap-' + field;
+        select.add(new Option('— not used —', ''));
+        headings.forEach((heading, index) => {
+            select.add(new Option(`${columnLetter(index)}: ${heading || '(no heading)'}`, String(index)));
+        });
+        select.value = uploadedColumns[field] === undefined ? '' : String(uploadedColumns[field]);
+
+        const example = document.createElement('span');
+        example.className = 'column-map-example';
+        const showExample = () => {
+            const value = uploadedColumns[field] === undefined ? '' : firstRow[uploadedColumns[field]] || '';
+            example.textContent = value ? 'e.g. ' + value : '';
+        };
+        showExample();
+
+        select.addEventListener('change', () => {
+            if (select.value === '') delete uploadedColumns[field];
+            else uploadedColumns[field] = Number(select.value);
+            showExample();
+            applyColumnMap();
+        });
+
+        wrapper.append(labelElement, select, example);
+        grid.appendChild(wrapper);
     }
 
-    // Fallback for unrecognised headings: read columns by position
-    const isNewFormat = headerParts.some(h =>
-        h.includes('first') || h.includes('last') || h.includes('postal') || h.includes('address 1')
-    );
+    panel.hidden = false;
+    panel.open = guessed;
+}
 
-    return dataRows.map(parts => {
-        if (isNewFormat && parts.length >= 7) {
-            // Expanded format: Title, First, Last, Suffix, Address1, Address2, City, State, PostalCode, Country
-            return {
-                title: parts[0] || '',
-                firstName: parts[1] || '',
-                lastName: parts[2] || '',
-                suffix: parts[3] || '',
-                address1: parts[4] || '',
-                address2: parts[5] || '',
-                address2SameLine: false,
-                city: parts[6] || '',
-                state: parts[7] || '',
-                postalCode: parts[8] || '',
-                country: parts[9] || ''
-            };
-        } else if (parts.length >= 3) {
-            // Simple 3-column format: Fullname, Address, CityStateZip
-            const fullname = parts[0];
-            const address = parts[1];
-            let cityStateZip;
+// Re-read the loaded rows with the user's column choices
+function applyColumnMap() {
+    if (!uploadedRows) return;
+    if (isEditing && editingSource === 'upload') cancelEdit();
 
-            if (parts.length === 3) {
-                cityStateZip = parts[2];
-            } else if (parts.length === 4) {
-                cityStateZip = parts[2] + ' ' + parts[3];
-            } else {
-                cityStateZip = parts.slice(2).join(', ');
-            }
+    previewAddresses = parseRows(uploadedRows, uploadedColumns);
+    saveUploadedAddressesToStorage();
+    renderUploadPreviewList();
 
-            return { fullname, address, cityStateZip };
-        }
-        return null;
-    }).filter(item => item !== null);
+    const count = previewAddresses.length;
+    if (count > 0) {
+        showStatus(`Now reading ${count} address${count !== 1 ? 'es' : ''} with your column choices.`, 'success');
+    } else {
+        showStatus('No addresses found with those column choices.', 'error');
+    }
+}
+
+// ---------- Incomplete addresses ----------
+
+// What an address is missing, as a list of words ([] when it looks complete)
+function addressProblems(address) {
+    const problems = [];
+    if (address.firstName !== undefined) {
+        if (!address.firstName && !address.lastName) problems.push('name');
+        if (!address.address1) problems.push('street address');
+        if (!address.city) problems.push('city');
+        if (!address.postalCode) problems.push(currentRegion === 'US' ? 'ZIP code' : 'postcode');
+    } else {
+        if (!address.fullname) problems.push('name');
+        if (!address.address) problems.push('street address');
+        if (!address.cityStateZip) problems.push(currentRegion === 'US' ? 'city, state and ZIP' : 'town and postcode');
+    }
+    return problems;
+}
+
+// One row of a review list (uploaded or manual addresses)
+function addressItemHtml(address, index, idPrefix, kind) {
+    const display = getAddressDisplayText(address);
+    const problems = addressProblems(address);
+    const warning = problems.length > 0
+        ? `<div class="preview-item-warning">⚠ Missing ${escapeHtml(problems.join(', '))}</div>`
+        : '';
+    return `
+        <div class="preview-item${problems.length > 0 ? ' has-warning' : ''}" id="${idPrefix}-${index}">
+            <div class="preview-item-content">
+                <div class="preview-item-number">Address #${index + 1}</div>
+                <div class="preview-item-name">${escapeHtml(display.name)}</div>
+                <div class="preview-item-details">${display.address}<br>${escapeHtml(display.location)}</div>
+                ${warning}
+            </div>
+            <div class="preview-item-actions">
+                <button class="btn-edit" data-click="edit${kind}Address" data-arg="${index}">Edit</button>
+                <button class="btn-delete" data-click="delete${kind}Address" data-arg="${index}">Delete</button>
+            </div>
+        </div>
+    `;
+}
+
+// Show how many addresses in a list are incomplete
+function showIncompleteCount(elementId, addresses) {
+    const element = document.getElementById(elementId);
+    if (!element) return;
+    const count = addresses.filter(address => addressProblems(address).length > 0).length;
+    element.textContent = count > 0 ? `⚠ ${count} incomplete` : '';
+    element.hidden = count === 0;
 }
 
 function formatAddressForLabel(addressData) {
@@ -2176,9 +2323,6 @@ const UNICODE_FONTS = {
     courier: { name: 'DejaVuSansMono', normal: 'DejaVuSansMono.ttf', bold: 'DejaVuSansMono-Bold.ttf' }
 };
 
-// Extra sentence added to the "PDF generated" message when a font problem is found
-let pdfFontNote = '';
-
 // All text that will be printed for a list of addresses (null entries are skipped labels)
 function collectLabelText(addresses) {
     const seen = new Set();
@@ -2220,14 +2364,19 @@ function findUnprintableCharacters(pdf, fontName, text) {
     return Array.from(missing);
 }
 
-async function generateLabelsPDF(addresses) {
+// Build the PDF for a list of addresses (null entries are skipped positions).
+// If drawOps is an array, every piece of text and every image placed on the
+// page is also recorded in it, so the on-screen preview can show the same layout.
+// The returned document has a fontNote property: a sentence to show the user
+// when some characters could not be handled ('' when all is well).
+async function generateLabelsPDF(addresses, drawOps = null) {
     const template = TEMPLATES[currentTemplate];
     const { jsPDF } = window.jspdf;
 
     const labelText = collectLabelText(addresses);
     const needsUnicodeFont = /[^\u0000-\u00FF]/.test(labelText);
     let fontFamily = getSelectedFont();
-    pdfFontNote = '';
+    let fontNote = '';
 
     const pdf = new jsPDF({
         orientation: 'portrait',
@@ -2248,14 +2397,14 @@ async function generateLabelsPDF(addresses) {
 
             const missing = findUnprintableCharacters(pdf, font.name, labelText);
             if (missing.length > 0) {
-                pdfFontNote = ` Note: these characters are not available in the PDF font and may print as blanks: ${missing.slice(0, 12).join(' ')}`;
+                fontNote = ` Note: these characters are not available in the PDF font and may print as blanks: ${missing.slice(0, 12).join(' ')}`;
             }
             if (/[\u0590-\u08FF]/.test(labelText)) {
-                pdfFontNote += ' Note: right-to-left text (such as Hebrew or Arabic) may not print in the correct order.';
+                fontNote += ' Note: right-to-left text (such as Hebrew or Arabic) may not print in the correct order.';
             }
         } catch (error) {
             console.warn('Could not load the extended font:', error);
-            pdfFontNote = ' Note: the extended font could not be loaded, so accented or non-English characters may not print correctly.';
+            fontNote = ' Note: the extended font could not be loaded, so accented or non-English characters may not print correctly.';
         }
     }
 
@@ -2273,10 +2422,28 @@ async function generateLabelsPDF(addresses) {
         }
     }
 
+    pdf.fontNote = fontNote;
+
+    let currentPage = 0;
+    if (drawOps) {
+        const drawText = pdf.text.bind(pdf);
+        const drawImage = pdf.addImage.bind(pdf);
+        pdf.text = (text, x, y, ...rest) => {
+            const font = pdf.getFont();
+            drawOps.push({ type: 'text', page: currentPage, text, x, y, size: pdf.getFontSize(), fontName: font.fontName, bold: font.fontStyle === 'bold' });
+            return drawText(text, x, y, ...rest);
+        };
+        pdf.addImage = (data, format, x, y, width, height, ...rest) => {
+            drawOps.push({ type: 'image', page: currentPage, data, x, y, width, height });
+            return drawImage(data, format, x, y, width, height, ...rest);
+        };
+    }
+
     const labelsPerPage = template.cols * template.rows;
     const totalPages = Math.ceil(addresses.length / labelsPerPage);
 
     for (let page = 0; page < totalPages; page++) {
+        currentPage = page;
         if (page > 0) pdf.addPage();
 
         const pageStartIndex = page * labelsPerPage;
@@ -2297,6 +2464,224 @@ async function generateLabelsPDF(addresses) {
 
     return pdf;
 }
+
+// Which tab is showing: 'upload', 'manual' or 'return'
+function activeSource() {
+    const active = document.querySelector('.input-section.active');
+    if (active && active.id === 'manualSection') return 'manual';
+    if (active && active.id === 'returnSection') return 'return';
+    return 'upload';
+}
+
+// The labels that would be printed for a tab, in sheet order, with null for
+// each skipped position. Returns null when that tab has nothing to print yet.
+function getPrintList(source) {
+    const template = TEMPLATES[currentTemplate];
+    if (!template) return null;
+    const labelsPerPage = template.cols * template.rows;
+    const skipCount = getSkipCount();
+    let list;
+
+    if (source === 'return') {
+        const returnAddress = getReturnAddressFromForm();
+        if (!returnAddress) return null;
+        list = Array(Math.max(labelsPerPage - skipCount, 0)).fill(returnAddress);
+    } else {
+        const addresses = source === 'upload' ? previewAddresses : manualAddresses;
+        if (addresses.length === 0) return null;
+        const fullSheet = document.getElementById(source === 'upload' ? 'uploadFullSheetCheckbox' : 'manualFullSheetCheckbox');
+        // One address can be repeated to fill the sheet
+        list = (fullSheet && fullSheet.checked && addresses.length === 1)
+            ? Array(Math.max(labelsPerPage - skipCount, 0)).fill(addresses[0])
+            : addresses;
+    }
+
+    return skipCount > 0 ? [...Array(skipCount).fill(null), ...list] : list;
+}
+
+// Make the PDF for the tab that is showing and download it
+async function downloadPdf() {
+    const source = activeSource();
+    if (source === 'return' && !checkRequiredFields(['returnLast', 'returnAddress1', 'returnCity', 'returnPostalCode'])) {
+        return;
+    }
+    const list = getPrintList(source);
+    if (!list) return;
+
+    if (source === 'return') saveReturnAddressToStorage();
+
+    const template = TEMPLATES[currentTemplate];
+    const labelsPerPage = template.cols * template.rows;
+    const labelCount = list.filter(address => address !== null).length;
+    const skipCount = list.length - labelCount;
+    const totalPages = Math.ceil(list.length / labelsPerPage);
+    const button = document.getElementById('downloadButton');
+
+    showStatus(`Making a PDF of ${labelCount} label${labelCount !== 1 ? 's' : ''}...`, 'processing');
+    button.disabled = true;
+    try {
+        const pdf = await generateLabelsPDF(list);
+        pdf.save(source === 'return' ? `${currentTemplate}-return-labels.pdf` : `${currentTemplate}-labels.pdf`);
+
+        let message = `✓ Success! Generated ${labelCount} label${labelCount !== 1 ? 's' : ''} (${totalPages} page${totalPages !== 1 ? 's' : ''}).`;
+        if (skipCount > 0) {
+            message += ` Skipped first ${skipCount} position${skipCount !== 1 ? 's' : ''}.`;
+        }
+        message += ' PDF download started. Print it at 100% scale ("Actual Size"), not "Fit to Page".';
+        showStatus(message + pdf.fontNote, 'success');
+    } catch (error) {
+        console.error(error);
+        showStatus('Error generating labels: ' + error.message, 'error');
+    } finally {
+        button.disabled = false;
+    }
+}
+
+// ---------- Sheet preview (step 3) ----------
+
+const PREVIEW_FONT_FAMILIES = {
+    helvetica: 'Helvetica, Arial, sans-serif',
+    times: '"Times New Roman", Times, serif',
+    courier: '"Courier New", Courier, monospace',
+    DejaVuSans: 'Helvetica, Arial, sans-serif',
+    DejaVuSerif: '"Times New Roman", Times, serif',
+    DejaVuSansMono: '"Courier New", Courier, monospace'
+};
+
+let sheetPreviewPage = 0;
+let sheetPreviewTimer = null;
+let sheetPreviewRun = 0;
+const sheetPreviewImages = new Map();
+
+// Redraw the preview shortly after something that affects the sheet changes
+function scheduleSheetPreview() {
+    clearTimeout(sheetPreviewTimer);
+    sheetPreviewTimer = setTimeout(renderSheetPreview, 120);
+}
+
+function changeSheetPreviewPage(step) {
+    sheetPreviewPage += step;
+    renderSheetPreview();
+}
+
+function loadPreviewImage(dataUrl) {
+    if (!sheetPreviewImages.has(dataUrl)) {
+        sheetPreviewImages.set(dataUrl, new Promise((resolve) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => resolve(null);
+            img.src = dataUrl;
+        }));
+    }
+    return sheetPreviewImages.get(dataUrl);
+}
+
+// Draw one page of the sheet exactly as the PDF lays it out: the PDF code
+// runs for that page and each piece of text and image it places is replayed
+// onto a canvas.
+async function renderSheetPreview() {
+    const run = ++sheetPreviewRun;
+    const empty = document.getElementById('sheetPreviewEmpty');
+    const body = document.getElementById('sheetPreviewBody');
+    const button = document.getElementById('downloadButton');
+    const canvas = document.getElementById('sheetPreviewCanvas');
+    if (!empty || !body || !canvas) return;
+
+    const source = activeSource();
+    const list = getPrintList(source);
+    const template = TEMPLATES[currentTemplate];
+
+    if (!list || !template) {
+        empty.textContent = source === 'return'
+            ? 'Fill in the return address in step 1 to see how your sheet will look.'
+            : 'Add addresses in step 1 to see how your sheet will look.';
+        empty.hidden = false;
+        body.hidden = true;
+        // On the return tab the button stays usable so it can point out what is missing
+        if (button) button.disabled = source !== 'return';
+        return;
+    }
+
+    const labelsPerPage = template.cols * template.rows;
+    const totalPages = Math.max(Math.ceil(list.length / labelsPerPage), 1);
+    sheetPreviewPage = Math.min(Math.max(sheetPreviewPage, 0), totalPages - 1);
+    const pageList = list.slice(sheetPreviewPage * labelsPerPage, (sheetPreviewPage + 1) * labelsPerPage);
+
+    const ops = [];
+    try {
+        await generateLabelsPDF(pageList, ops);
+    } catch (error) {
+        console.warn('Could not draw the sheet preview:', error);
+        return;
+    }
+    const images = await Promise.all(ops.map(op => (op.type === 'image' ? loadPreviewImage(op.data) : null)));
+    if (run !== sheetPreviewRun) return; // something changed while this was being prepared
+
+    empty.hidden = true;
+    body.hidden = false;
+    if (button) button.disabled = false;
+
+    const labelCount = list.filter(address => address !== null).length;
+    document.getElementById('sheetPreviewSummary').textContent =
+        `${labelCount} label${labelCount !== 1 ? 's' : ''} on ${totalPages} page${totalPages !== 1 ? 's' : ''} · ${template.name}`;
+    document.getElementById('sheetPreviewPage').textContent = `Page ${sheetPreviewPage + 1} of ${totalPages}`;
+    document.getElementById('sheetPreviewPager').hidden = totalPages < 2;
+    document.getElementById('sheetPreviewPrev').disabled = sheetPreviewPage === 0;
+    document.getElementById('sheetPreviewNext').disabled = sheetPreviewPage >= totalPages - 1;
+
+    // Page size in inches
+    const pageWidth = currentRegion === 'US' ? 8.5 : 8.27;
+    const pageHeight = currentRegion === 'US' ? 11 : 11.69;
+    const cssWidth = Math.min(560, body.clientWidth || 560);
+    const ratio = window.devicePixelRatio || 1;
+    const scale = (cssWidth / pageWidth) * ratio; // canvas pixels per inch
+    canvas.width = Math.round(pageWidth * scale);
+    canvas.height = Math.round(pageHeight * scale);
+    canvas.style.width = cssWidth + 'px';
+    canvas.style.height = Math.round(cssWidth * pageHeight / pageWidth) + 'px';
+
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Label outlines; skipped positions are shaded
+    ctx.lineWidth = Math.max(1, ratio);
+    for (let row = 0; row < template.rows; row++) {
+        for (let col = 0; col < template.cols; col++) {
+            const index = row * template.cols + col;
+            const x = (template.sideMargin + col * template.hPitch) * scale;
+            const y = (template.topMargin + row * template.vPitch) * scale;
+            const width = template.width * scale;
+            const height = template.height * scale;
+            const radius = 0.06 * scale;
+            ctx.beginPath();
+            if (ctx.roundRect) ctx.roundRect(x, y, width, height, radius);
+            else ctx.rect(x, y, width, height);
+            if (index < pageList.length && pageList[index] === null) {
+                ctx.fillStyle = '#eceff3';
+                ctx.fill();
+            }
+            ctx.strokeStyle = '#c5cad3';
+            ctx.stroke();
+        }
+    }
+
+    ctx.fillStyle = '#000000';
+    ctx.textBaseline = 'alphabetic';
+    ops.forEach((op, i) => {
+        if (op.type === 'image') {
+            if (images[i]) ctx.drawImage(images[i], op.x * scale, op.y * scale, op.width * scale, op.height * scale);
+        } else {
+            const family = PREVIEW_FONT_FAMILIES[op.fontName] || PREVIEW_FONT_FAMILIES.helvetica;
+            ctx.font = `${op.bold ? 'bold ' : ''}${(op.size / 72) * scale}px ${family}`;
+            ctx.fillText(op.text, op.x * scale, op.y * scale);
+        }
+    });
+
+    canvas.setAttribute('aria-label', `Preview of page ${sheetPreviewPage + 1} of ${totalPages}: ${labelCount} labels on ${template.name}`);
+}
+
+window.addEventListener('resize', scheduleSheetPreview);
 
 const MAX_SPREADSHEET_BYTES = 10 * 1024 * 1024;
 
@@ -2325,8 +2710,9 @@ function spreadsheetToRows(buffer) {
         .filter(row => row.some(value => value !== ''));
 }
 
-// Show addresses that came from a file or a Google Sheet in the review list
-function useLoadedAddresses(addresses, source) {
+// Show the addresses in rows that came from a file or a Google Sheet
+function useLoadedRows(rows, source) {
+    const addresses = parseRows(rows);
     if (addresses.length === 0) {
         showStatus(`No valid addresses found in ${source}. Please check the format.`, 'error');
         return;
@@ -2336,7 +2722,14 @@ function useLoadedAddresses(addresses, source) {
     previewAddresses = addresses;
     saveUploadedAddressesToStorage();
     showPreview(addresses);
-    showStatus(`Found ${addresses.length} addresses. Review below and click "Generate PDF" to create labels.`, 'success');
+    setUploadedRows(rows);
+
+    const incomplete = addresses.filter(address => addressProblems(address).length > 0).length;
+    let message = `Found ${addresses.length} address${addresses.length !== 1 ? 'es' : ''}. Review them below, then download your PDF in step 3.`;
+    if (incomplete > 0) {
+        message += ` ${incomplete} look${incomplete === 1 ? 's' : ''} incomplete.`;
+    }
+    showStatus(message, 'success');
 }
 
 // Turn a Google Sheets link into the address Google serves that sheet from
@@ -2389,7 +2782,7 @@ async function loadSheetLink() {
             showStatus('That sheet is too large. Please use one under 10 MB.', 'error');
             return;
         }
-        useLoadedAddresses(parseData(text), 'that sheet');
+        useLoadedRows(parseDelimited(text), 'that sheet');
     } catch (error) {
         console.warn('Could not load Google Sheet:', error);
         showStatus('Could not read that sheet. In Google Sheets, click Share and set General access to "Anyone with the link", then try again. Or use File → Download → CSV and upload the file.', 'error');
@@ -2402,18 +2795,18 @@ async function handleFile(file) {
     showStatus('Processing file...', 'processing');
 
     try {
-        let addresses;
+        let rows;
         if (await isSpreadsheetFile(file)) {
             if (file.size > MAX_SPREADSHEET_BYTES) {
                 showStatus('That spreadsheet is too large. Please use a file under 10 MB.', 'error');
                 return;
             }
-            addresses = parseRows(spreadsheetToRows(await file.arrayBuffer()));
+            rows = spreadsheetToRows(await file.arrayBuffer());
         } else {
-            addresses = parseData(await file.text());
+            rows = parseDelimited(await file.text());
         }
 
-        useLoadedAddresses(addresses, 'file');
+        useLoadedRows(rows, 'file');
 
     } catch (error) {
         console.error(error);
@@ -2448,21 +2841,8 @@ function showPreview(addresses) {
 
 function renderUploadPreviewList() {
     const previewList = document.getElementById('previewList');
-    previewList.innerHTML = previewAddresses.map((addr, index) => {
-        const display = getAddressDisplayText(addr);
-        return `
-        <div class="preview-item" id="upload-preview-${index}">
-            <div class="preview-item-content">
-                <div class="preview-item-number">Address #${index + 1}</div>
-                <div class="preview-item-name">${escapeHtml(display.name)}</div>
-                <div class="preview-item-details">${display.address}<br>${escapeHtml(display.location)}</div>
-            </div>
-            <div class="preview-item-actions">
-                <button class="btn-edit" data-click="editUploadAddress" data-arg="${index}">Edit</button>
-                <button class="btn-delete" data-click="deleteUploadAddress" data-arg="${index}">Delete</button>
-            </div>
-        </div>
-    `}).join('');
+    previewList.innerHTML = previewAddresses.map((addr, index) => addressItemHtml(addr, index, 'upload-preview', 'Upload')).join('');
+    showIncompleteCount('previewWarnings', previewAddresses);
 
     // Update full sheet visibility
     const fullSheetOption = document.getElementById('uploadFullSheetOption');
@@ -2596,6 +2976,7 @@ function updateUploadFullSheetHint() {
 }
 
 function updateUploadPreviewStats() {
+    scheduleSheetPreview();
     if (previewAddresses.length === 0) return;
 
     const template = TEMPLATES[currentTemplate];
@@ -2631,51 +3012,8 @@ function cancelPreview() {
     document.getElementById('uploadFullSheetCheckbox').checked = false;
     fileInput.value = '';
     status.style.display = 'none';
-}
-
-async function generateFromPreview() {
-    if (previewAddresses.length === 0) return;
-
-    const template = TEMPLATES[currentTemplate];
-    const labelsPerPage = template.cols * template.rows;
-    const fullSheetCheckbox = document.getElementById('uploadFullSheetCheckbox');
-    const skipCount = getSkipCount();
-
-    let addressesToPrint = previewAddresses;
-
-    // If full sheet is checked and there's exactly one address, replicate it
-    if (fullSheetCheckbox.checked && previewAddresses.length === 1) {
-        // Fill remaining positions after skip
-        const fillCount = labelsPerPage - skipCount;
-        addressesToPrint = Array(fillCount).fill(previewAddresses[0]);
-    }
-
-    // Prepend empty entries for skipped labels
-    if (skipCount > 0) {
-        addressesToPrint = [...Array(skipCount).fill(null), ...addressesToPrint];
-    }
-
-    const actualLabelCount = addressesToPrint.filter(a => a !== null).length;
-    showStatus(`Generating PDF labels for ${actualLabelCount} labels (skipping ${skipCount})...`, 'processing');
-
-    try {
-        const pdf = await generateLabelsPDF(addressesToPrint);
-        pdf.save(`${currentTemplate}-labels.pdf`);
-
-        const totalPages = Math.ceil(addressesToPrint.length / labelsPerPage);
-        let successMsg = `✓ Success! Generated ${actualLabelCount} labels (${totalPages} page${totalPages > 1 ? 's' : ''}).`;
-        if (skipCount > 0) {
-            successMsg += ` Skipped first ${skipCount} position${skipCount > 1 ? 's' : ''}.`;
-        }
-        successMsg += ' PDF download started.';
-
-        // Clear preview after generating (this hides the status, so report success afterwards)
-        cancelPreview();
-        showStatus(successMsg + pdfFontNote, 'success');
-    } catch (error) {
-        console.error(error);
-        showStatus('Error generating labels: ' + error.message, 'error');
-    }
+    setUploadedRows(null);
+    scheduleSheetPreview();
 }
 
 // Manual entry functions
@@ -2696,8 +3034,7 @@ function saveAddress() {
     const country = document.getElementById(prefix + 'Country').value.trim();
 
     // Validate required fields - State/County is optional (supports international addresses)
-    if (!firstName || !lastName || !address1 || !city || !postalCode) {
-        alert('Please fill in all required fields (marked with *)');
+    if (!checkRequiredFields(['First', 'Last', 'Address1', 'City', 'PostalCode'].map(name => prefix + name))) {
         return;
     }
 
@@ -2826,24 +3163,12 @@ function updateAddressesList() {
     }
 
     // Render addresses like file upload preview
-    list.innerHTML = manualAddresses.map((addr, index) => {
-        const display = getAddressDisplayText(addr);
-        return `
-        <div class="preview-item" id="manual-item-${index}">
-            <div class="preview-item-content">
-                <div class="preview-item-number">Address #${index + 1}</div>
-                <div class="preview-item-name">${escapeHtml(display.name)}</div>
-                <div class="preview-item-details">${display.address}<br>${escapeHtml(display.location)}</div>
-            </div>
-            <div class="preview-item-actions">
-                <button class="btn-edit" data-click="editManualAddress" data-arg="${index}">Edit</button>
-                <button class="btn-delete" data-click="deleteManualAddress" data-arg="${index}">Delete</button>
-            </div>
-        </div>
-    `}).join('');
+    list.innerHTML = manualAddresses.map((addr, index) => addressItemHtml(addr, index, 'manual-item', 'Manual')).join('');
+    showIncompleteCount('manualWarnings', manualAddresses);
 }
 
 function updateManualStats() {
+    scheduleSheetPreview();
     const template = TEMPLATES[currentTemplate];
     if (!template) return;
     const labelsPerPage = template.cols * template.rows;
@@ -2945,48 +3270,6 @@ function deleteManualAddress(index) {
     manualAddresses.splice(index, 1);
     saveAddressesToStorage();
     updateAddressesList();
-}
-
-async function generateFromManual() {
-    if (manualAddresses.length === 0) return;
-
-    const template = TEMPLATES[currentTemplate];
-    const labelsPerPage = template.cols * template.rows;
-    const fullSheetCheckbox = document.getElementById('manualFullSheetCheckbox');
-    const skipCount = getSkipCount();
-
-    let addressesToPrint = manualAddresses;
-
-    // If full sheet is checked and there's exactly one address, replicate it
-    if (fullSheetCheckbox && fullSheetCheckbox.checked && manualAddresses.length === 1) {
-        // Fill remaining positions after skip
-        const fillCount = labelsPerPage - skipCount;
-        addressesToPrint = Array(fillCount).fill(manualAddresses[0]);
-    }
-
-    // Prepend empty entries for skipped labels
-    if (skipCount > 0) {
-        addressesToPrint = [...Array(skipCount).fill(null), ...addressesToPrint];
-    }
-
-    const actualLabelCount = addressesToPrint.filter(a => a !== null).length;
-    showStatus(`Generating PDF labels for ${actualLabelCount} labels (skipping ${skipCount})...`, 'processing');
-
-    try {
-        const pdf = await generateLabelsPDF(addressesToPrint);
-        pdf.save(`${currentTemplate}-labels.pdf`);
-
-        const totalPages = Math.ceil(addressesToPrint.length / labelsPerPage);
-        let successMsg = `✓ Success! Generated ${actualLabelCount} labels (${totalPages} page${totalPages > 1 ? 's' : ''}).`;
-        if (skipCount > 0) {
-            successMsg += ` Skipped first ${skipCount} position${skipCount > 1 ? 's' : ''}.`;
-        }
-        successMsg += ' PDF download started.';
-        showStatus(successMsg + pdfFontNote, 'success');
-    } catch (error) {
-        console.error(error);
-        showStatus('Error generating labels: ' + error.message, 'error');
-    }
 }
 
 // Sample address data - expanded format (US)

@@ -99,7 +99,7 @@ test('saved addresses come back after a reload and can be forgotten', async ({ p
     await page.fill('#returnCity', 'Ogden');
     await page.fill('#returnState', 'UT');
     await page.fill('#returnPostalCode', '84401');
-    await page.click('[data-click="generateReturnLabels"]');
+    await page.click('#downloadButton');
 
     await page.reload();
     await expect(page.locator('#previewList .preview-item')).toHaveCount(1);

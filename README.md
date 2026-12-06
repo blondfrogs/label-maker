@@ -37,11 +37,11 @@ Pick one of the tabs:
 - **Manual Entry** - type addresses one at a time.
 - **Return Address** - fill in one address to get a full sheet of identical labels, optionally with an icon, emoji or your own image.
 
-Uploaded addresses appear in a review list where each can be edited or deleted. Addresses that look incomplete (no street, no ZIP...) are flagged. "How your columns were read" shows which column was used for each part of the address; if the app had to guess, it opens automatically so you can correct it.
+Uploaded addresses appear in a review list where each can be edited or deleted. Addresses that look incomplete (no street, no ZIP...) are flagged, and so are duplicates, with a one-click "Remove". "How your columns were read" shows which column was used for each part of the address; if the app had to guess, it opens automatically so you can correct it.
 
 ### 2. Choose your labels
 
-Choose the paper size and label template. Each address is centered across its label as a block (its lines still line up on the left), which leaves the most room if a printer prints slightly off. "More options" can put it at the left edge instead, and also holds the font and Skip Labels, which leaves the first few positions blank so a partly used sheet can be finished; a small picture shows which positions will be skipped.
+Choose the paper size and label template. Each address is centered across its label as a block (its lines still line up on the left), which leaves the most room if a printer prints slightly off. "More options" can centre each line or put the address at the left edge instead, make the text smaller or larger, and also holds the font and Skip Labels, which leaves the first few positions blank so a partly used sheet can be finished; a small picture shows which positions will be skipped.
 
 #### Label printers
 
@@ -55,6 +55,8 @@ The template list has a second group, "Label printers (one label per page)", for
 | Anything else | "Custom size": type the width and height in inches or mm |
 
 "Copies of each label" replaces Skip Labels and "fill the sheet". When printing, choose the label as the paper size in the print dialog and print at 100%. If the text comes out sideways, switch between portrait and landscape there. These sizes were checked against the PDF, not on the printers themselves.
+
+Your template, font, text position and text size are remembered in your browser for next time.
 
 ### 3. Check and download
 
@@ -130,10 +132,12 @@ The app's JavaScript is in `js/`, one file per feature, loaded as plain scripts 
 | File | What it holds |
 | --- | --- |
 | `core.js` | Shared state, page elements and small helpers (loaded first) |
+| `label-printers.js` | Label-printer templates: one label per page, copies, custom size |
 | `parsing.js` | Reading CSV/TSV, spreadsheets and Google Sheets links; column matching; address formatting |
 | `settings.js` | Step 2: paper size, template, Skip Labels, font |
 | `return-icons.js` | Return Address tab: icons, emoji, custom image |
 | `return-preview.js` | Return Address tab: the form and single-label preview |
+| `duplicates.js` | Finding, flagging and removing duplicate addresses |
 | `address-lists.js` | Review-list rows, the add/edit form and CSV export shared by Upload and Manual |
 | `upload.js` | Upload File tab: loading files and sheets, the column panel, the review list |
 | `manual.js` | Manual Entry tab |

@@ -13,6 +13,8 @@ Source code (MIT licence): https://github.com/blondfrogs/label-maker
 - Make a full sheet of identical return-address labels, optionally with an icon, emoji or the user's own image
 - Make one-label-per-page PDFs for label printers (DYMO LabelWriter, Brother QL, 4 × 6 thermal printers) or any custom label size, with a number of copies of each label
 - Skip a number of label positions so partly used sheets can be finished
+- Flag incomplete and duplicate addresses before printing, and remove duplicates in one click
+- Choose the font, text size and where the address sits on the label; these choices and the template are remembered for the next visit
 - Show and download a test sheet of sample addresses for any template, to check the layout and print alignment before using real labels
 
 ## What it cannot do

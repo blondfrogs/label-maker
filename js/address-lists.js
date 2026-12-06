@@ -29,14 +29,18 @@ function setupAddress2Listeners() {
 }
 
 // One row of a review list (uploaded or manual addresses)
-function addressItemHtml(address, index, idPrefix, kind) {
+// duplicateOf is the index of an earlier, identical address (undefined if there is none)
+function addressItemHtml(address, index, idPrefix, kind, duplicateOf) {
     const display = getAddressDisplayText(address);
     const problems = addressProblems(address);
-    const warning = problems.length > 0
+    let warning = problems.length > 0
         ? `<div class="preview-item-warning">⚠ Missing ${escapeHtml(problems.join(', '))}</div>`
         : '';
+    if (duplicateOf !== undefined) {
+        warning += `<div class="preview-item-warning preview-item-duplicate">⚠ Same as address #${duplicateOf + 1}</div>`;
+    }
     return `
-        <div class="preview-item${problems.length > 0 ? ' has-warning' : ''}" id="${idPrefix}-${index}">
+        <div class="preview-item${warning ? ' has-warning' : ''}" id="${idPrefix}-${index}">
             <div class="preview-item-content">
                 <div class="preview-item-number">Address #${index + 1}</div>
                 <div class="preview-item-name">${escapeHtml(display.name)}</div>

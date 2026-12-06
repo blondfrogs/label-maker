@@ -54,6 +54,8 @@ function updateLabelPreview() {
         'courier': 'Courier, monospace'
     };
     previewText.style.fontFamily = fontMap[fontFamily] || fontMap.helvetica;
+    // Text size choice (the name and address lines are sized relative to this)
+    previewText.style.fontSize = (10 * getTextSizeFactor()) + 'px';
 
     // Calculate common dimensions
     const labelWidth = template.width * PREVIEW_SCALE;
@@ -125,10 +127,12 @@ function updateLabelPreview() {
         previewText.style.position = 'absolute';
         if (getTextPosition() === 'center') {
             // The address sits in the middle as a block, as in the PDF
+            previewText.style.textAlign = 'left';
             previewText.style.width = 'max-content';
             previewText.style.maxWidth = (labelWidth - sidePadding * 2) + 'px';
             previewText.style.left = Math.max(sidePadding, (labelWidth - previewText.offsetWidth) / 2) + 'px';
         } else {
+            previewText.style.textAlign = getTextPosition() === 'center-lines' ? 'center' : 'left';
             previewText.style.maxWidth = '';
             previewText.style.left = sidePadding + 'px';
             previewText.style.width = (labelWidth - sidePadding * 2) + 'px';

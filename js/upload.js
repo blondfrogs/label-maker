@@ -205,6 +205,10 @@ function useLoadedRows(rows, source) {
     if (incomplete > 0) {
         message += ` ${incomplete} look${incomplete === 1 ? 's' : ''} incomplete.`;
     }
+    const duplicateCount = findDuplicates(addresses).size;
+    if (duplicateCount > 0) {
+        message += ` ${duplicateCount} ${duplicateCount === 1 ? 'is a duplicate' : 'are duplicates'}.`;
+    }
     showStatus(message, 'success');
 }
 
@@ -291,7 +295,9 @@ function showPreview(addresses) {
 
 function renderUploadPreviewList() {
     const previewList = document.getElementById('previewList');
-    previewList.innerHTML = previewAddresses.map((addr, index) => addressItemHtml(addr, index, 'upload-preview', 'Upload')).join('');
+    const duplicates = findDuplicates(previewAddresses);
+    previewList.innerHTML = previewAddresses.map((addr, index) => addressItemHtml(addr, index, 'upload-preview', 'Upload', duplicates.get(index))).join('');
+    showDuplicateCount('previewDuplicates', duplicates, 'upload');
     showIncompleteCount('previewWarnings', previewAddresses);
 
     // Update full sheet visibility

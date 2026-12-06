@@ -121,6 +121,7 @@
                         <h3>Review Addresses</h3>
                         <div class="preview-stats">
                             <span id="previewWarnings" class="preview-warning-count" hidden></span>
+                            <span id="previewDuplicates" class="preview-warning-count" hidden></span>
                             <span id="previewCount">0 addresses</span>
                             <span id="previewPages">0 pages</span>
                         </div>
@@ -285,6 +286,7 @@
                             <h3>Your Addresses</h3>
                             <div class="preview-stats">
                                 <span id="manualWarnings" class="preview-warning-count" hidden></span>
+                                <span id="manualDuplicates" class="preview-warning-count" hidden></span>
                                 <span id="manualAddressCount">0 addresses</span>
                                 <span id="manualPageCount">0 pages</span>
                             </div>
@@ -576,7 +578,7 @@
             </div>
 
             <details class="more-options" id="moreOptions">
-                <summary>More options <span class="more-options-hint">skip used labels, change the font</span></summary>
+                <summary>More options <span class="more-options-hint">skip used labels, font, text position and size</span></summary>
 
                 <!-- Skip Labels Option -->
                 <div class="skip-labels-section">
@@ -606,11 +608,22 @@
                 <!-- Where the address sits across the label -->
                 <div class="font-selector-row" id="textPositionOptions">
                     <label for="textPosition">Text position:</label>
-                    <select id="textPosition" data-change="updateTextPosition">
+                    <select id="textPosition" data-change="updateTextOptions">
                         <option value="center">Centered in the label (recommended)</option>
+                        <option value="center-lines">Each line centered</option>
                         <option value="left">At the left edge</option>
                     </select>
                     <span class="text-position-hint">Centered leaves the most room if your printer prints slightly off.</span>
+                </div>
+
+                <div class="font-selector-row" id="textSizeOptions">
+                    <label for="textSize">Text size:</label>
+                    <select id="textSize" data-change="updateTextOptions">
+                        <option value="smaller">Smaller</option>
+                        <option value="normal" selected>Normal</option>
+                        <option value="larger">Larger</option>
+                    </select>
+                    <span class="text-position-hint">Text is still made smaller when a long address would not fit.</span>
                 </div>
 
             </details>
@@ -747,6 +760,7 @@
     <script src="js/settings.js"></script>
     <script src="js/return-icons.js"></script>
     <script src="js/return-preview.js"></script>
+    <script src="js/duplicates.js"></script>
     <script src="js/address-lists.js"></script>
     <script src="js/upload.js"></script>
     <script src="js/manual.js"></script>

@@ -23,7 +23,9 @@ http.createServer((req, res) => {
     }
     res.writeHead(200, {
         'Content-Type': types[path.extname(file)] || 'application/octet-stream',
-        'Last-Modified': fs.statSync(file).mtime.toUTCString()
+        // Never report a time in the last minute: the app hides its "Updated"
+        // date when the server's time is indistinguishable from "now".
+        'Last-Modified': new Date(Math.min(fs.statSync(file).mtimeMs, Date.now() - 60000)).toUTCString()
     });
     if (req.method === 'HEAD') res.end();
     else fs.createReadStream(file).pipe(res);

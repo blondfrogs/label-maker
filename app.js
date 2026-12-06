@@ -1226,7 +1226,8 @@ const CLICK_ACTIONS = {
     resetIconPosition: () => resetIconPosition(),
     generateReturnLabels: () => generateReturnLabels(),
     clearReturnForm: () => clearReturnForm(),
-    forgetSavedData: () => forgetSavedData()
+    forgetSavedData: () => forgetSavedData(),
+    loadSheetLink: () => loadSheetLink()
 };
 
 const CHANGE_ACTIONS = {
@@ -1294,6 +1295,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const copyrightYear = document.getElementById('copyrightYear');
     if (copyrightYear) copyrightYear.textContent = new Date().getFullYear();
     showUpdatedDate();
+
+    // Google refuses sheet downloads to a page opened straight from disk, so
+    // only offer the link box when the page is served from a website.
+    if (location.protocol === 'file:') {
+        document.getElementById('sheetLink').style.display = 'none';
+    }
     // Initialize templates dropdown, form labels, and format example (before loading region which may change them)
     updateTemplateDropdown();
     updateFormLabels();
@@ -1666,6 +1673,13 @@ dropZone.addEventListener('drop', (e) => {
     dropZone.classList.remove('dragover');
     if (e.dataTransfer.files.length > 0) {
         handleFile(e.dataTransfer.files[0]);
+    }
+});
+
+document.getElementById('sheetLinkInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        loadSheetLink();
     }
 });
 
@@ -2311,6 +2325,79 @@ function spreadsheetToRows(buffer) {
         .filter(row => row.some(value => value !== ''));
 }
 
+// Show addresses that came from a file or a Google Sheet in the review list
+function useLoadedAddresses(addresses, source) {
+    if (addresses.length === 0) {
+        showStatus(`No valid addresses found in ${source}. Please check the format.`, 'error');
+        return;
+    }
+
+    // Store addresses for preview and save to storage
+    previewAddresses = addresses;
+    saveUploadedAddressesToStorage();
+    showPreview(addresses);
+    showStatus(`Found ${addresses.length} addresses. Review below and click "Generate PDF" to create labels.`, 'success');
+}
+
+// Turn a Google Sheets link into the address Google serves that sheet from
+// as CSV. Returns null if the link is not a Google Sheets link.
+function googleSheetCsvUrl(link) {
+    let url;
+    try {
+        url = new URL(link.trim());
+    } catch (e) {
+        return null;
+    }
+    if (url.protocol !== 'https:' || url.hostname !== 'docs.google.com') return null;
+
+    // The tab that was open when the link was copied (…#gid=123 or …?gid=123)
+    const gid = ((url.search + '&' + url.hash).match(/[?&#]gid=(\d+)/) || [])[1];
+
+    // "Publish to web" links: /spreadsheets/d/e/<published id>/pubhtml
+    const published = url.pathname.match(/^\/spreadsheets\/d\/e\/([A-Za-z0-9_-]+)/);
+    if (published) {
+        return `https://docs.google.com/spreadsheets/d/e/${published[1]}/pub?output=csv` + (gid ? `&gid=${gid}&single=true` : '');
+    }
+
+    // Ordinary share links: /spreadsheets/d/<sheet id>/edit
+    const shared = url.pathname.match(/^\/spreadsheets\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]{20,})/);
+    if (!shared) return null;
+    return `https://docs.google.com/spreadsheets/d/${shared[1]}/export?format=csv` + (gid ? `&gid=${gid}` : '');
+}
+
+// Download a link-shared Google Sheet and load its addresses
+async function loadSheetLink() {
+    const input = document.getElementById('sheetLinkInput');
+    const button = document.getElementById('sheetLinkButton');
+    const csvUrl = googleSheetCsvUrl(input.value);
+    if (!csvUrl) {
+        showStatus('That does not look like a Google Sheets link. It should start with https://docs.google.com/spreadsheets/', 'error');
+        return;
+    }
+
+    showStatus('Loading the sheet from Google...', 'processing');
+    button.disabled = true;
+    try {
+        // No cookies or referrer are sent, so only sheets anyone can open will load
+        const response = await fetch(csvUrl, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' });
+        const contentType = response.headers.get('content-type') || '';
+        if (!response.ok || !/^text\/csv/i.test(contentType)) {
+            throw new Error(`Unexpected response (${response.status} ${contentType})`);
+        }
+        const text = await response.text();
+        if (text.length > MAX_SPREADSHEET_BYTES) {
+            showStatus('That sheet is too large. Please use one under 10 MB.', 'error');
+            return;
+        }
+        useLoadedAddresses(parseData(text), 'that sheet');
+    } catch (error) {
+        console.warn('Could not load Google Sheet:', error);
+        showStatus('Could not read that sheet. In Google Sheets, click Share and set General access to "Anyone with the link", then try again. Or use File → Download → CSV and upload the file.', 'error');
+    } finally {
+        button.disabled = false;
+    }
+}
+
 async function handleFile(file) {
     showStatus('Processing file...', 'processing');
 
@@ -2326,16 +2413,7 @@ async function handleFile(file) {
             addresses = parseData(await file.text());
         }
 
-        if (addresses.length === 0) {
-            showStatus('No valid addresses found in file. Please check the format.', 'error');
-            return;
-        }
-
-        // Store addresses for preview and save to storage
-        previewAddresses = addresses;
-        saveUploadedAddressesToStorage();
-        showPreview(addresses);
-        showStatus(`Found ${addresses.length} addresses. Review below and click "Generate PDF" to create labels.`, 'success');
+        useLoadedAddresses(addresses, 'file');
 
     } catch (error) {
         console.error(error);

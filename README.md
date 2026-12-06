@@ -13,6 +13,7 @@ A completely free, web-based tool to generate address labels for Avery and compa
   - Avery 5162/8162 - Wide Address (14 per sheet)
   - Avery 5167/8167 - Return Address (80 per sheet!)
   - Avery 5161, 5163, 5164 - Various sizes
+- 🖨️ **Label Printers Too** - One label per page for DYMO LabelWriter, Brother QL and 4 × 6 thermal printers, or any custom size
 - 📄 **Two Input Methods**
   - Upload CSV, TSV or Excel (.xlsx/.xls) files (drag & drop)
   - Paste the link to a Google Sheet shared as "Anyone with the link"
@@ -41,6 +42,19 @@ Uploaded addresses appear in a review list where each can be edited or deleted. 
 ### 2. Choose your labels
 
 Choose the paper size and label template. "More options" holds the font and Skip Labels, which leaves the first few positions blank so a partly used sheet can be finished; a small picture shows which positions will be skipped.
+
+#### Label printers
+
+The template list has a second group, "Label printers (one label per page)", for printers that take a roll of labels instead of a sheet. Each label becomes its own page, sized to the label:
+
+| Printer | Labels |
+| --- | --- |
+| DYMO LabelWriter | 30252 Address (3.5" × 1.125"), 30321 Large Address (3.5" × 1.4"), 30323 Shipping (4" × 2.125"), 30857 Name Badge / Shipping (4" × 2.25"), 30256 Large Shipping (4" × 2.3125"), 30330 Return Address (2" × 0.75") |
+| Brother QL | DK-1201 (3.54" × 1.14"), DK-1208 (3.54" × 1.5"), DK-1209 (2.44" × 1.14"), DK-1202 (3.94" × 2.44") |
+| Thermal (Zebra, Rollo, DYMO 4XL/5XL...) | 4" × 6", 4" × 3", 4" × 2", 2.25" × 1.25" |
+| Anything else | "Custom size": type the width and height in inches or mm |
+
+"Copies of each label" replaces Skip Labels and "fill the sheet". When printing, choose the label as the paper size in the print dialog and print at 100%. If the text comes out sideways, switch between portrait and landscape there. These sizes were checked against the PDF, not on the printers themselves.
 
 ### 3. Check and download
 

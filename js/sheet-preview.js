@@ -98,16 +98,18 @@ async function renderSheetPreview() {
     const labelCount = list.filter(address => address !== null).length;
     document.getElementById('sheetPreviewSummary').textContent = isSample
         ? `Test sheet · ${labelCount} sample label${labelCount !== 1 ? 's' : ''} · ${template.name}`
-        : `${labelCount} label${labelCount !== 1 ? 's' : ''} on ${totalPages} page${totalPages !== 1 ? 's' : ''} · ${template.name}`;
-    document.getElementById('sheetPreviewPage').textContent = `Page ${sheetPreviewPage + 1} of ${totalPages}`;
+        : (template.roll
+            ? `${labelCount} label${labelCount !== 1 ? 's' : ''}, one per page · ${template.name}`
+            : `${labelCount} label${labelCount !== 1 ? 's' : ''} on ${totalPages} page${totalPages !== 1 ? 's' : ''} · ${template.name}`);
+    document.getElementById('sheetPreviewPage').textContent = `${template.roll ? 'Label' : 'Page'} ${sheetPreviewPage + 1} of ${totalPages}`;
     document.getElementById('sheetPreviewPager').hidden = totalPages < 2;
     document.getElementById('sheetPreviewPrev').disabled = sheetPreviewPage === 0;
     document.getElementById('sheetPreviewNext').disabled = sheetPreviewPage >= totalPages - 1;
 
     // Page size in inches
-    const pageWidth = currentRegion === 'US' ? 8.5 : 8.27;
-    const pageHeight = currentRegion === 'US' ? 11 : 11.69;
-    const cssWidth = Math.min(560, body.clientWidth || 560);
+    const { width: pageWidth, height: pageHeight } = getPageSize();
+    // Fit the width available, but never taller than 640px (tall labels such as 4 x 6)
+    const cssWidth = Math.min(560, body.clientWidth || 560, 640 * pageWidth / pageHeight);
     const ratio = window.devicePixelRatio || 1;
     const scale = (cssWidth / pageWidth) * ratio; // canvas pixels per inch
     canvas.width = Math.round(pageWidth * scale);

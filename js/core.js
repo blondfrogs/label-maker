@@ -26,8 +26,39 @@ const UK_TEMPLATES = {
     'J8167': { width: 7.87, height: 5.51, topMargin: 0.52, sideMargin: 0.2, hPitch: 7.87, vPitch: 5.51, cols: 1, rows: 2, name: 'Avery J8167/L7167 - Large Shipping', desc: '200 × 140mm, 2 per sheet' }
 };
 
+// Label printers (DYMO, Brother QL, Zebra, Rollo...): one label per page, and
+// the page is the size of the label. Sizes are width x height in inches as the
+// label is read. roll: true marks these apart from sheets.
+function rollTemplate(width, height, name) {
+    const size = value => String(Math.round(value * 1000) / 1000);
+    return {
+        width, height, topMargin: 0, sideMargin: 0, hPitch: width, vPitch: height, cols: 1, rows: 1,
+        name, desc: `${size(width)}" × ${size(height)}"`, roll: true
+    };
+}
+
+const ROLL_CUSTOM_KEY = 'roll-custom';
+
+const ROLL_TEMPLATES = {
+    'roll-dymo-30252': rollTemplate(3.5, 1.125, 'DYMO 30252 - Address'),
+    'roll-dymo-30321': rollTemplate(3.5, 1.4, 'DYMO 30321 - Large Address'),
+    'roll-dymo-30323': rollTemplate(4, 2.125, 'DYMO 30323 - Shipping'),
+    'roll-dymo-30857': rollTemplate(4, 2.25, 'DYMO 30857 - Name Badge / Shipping'),
+    'roll-dymo-30256': rollTemplate(4, 2.3125, 'DYMO 30256 - Large Shipping'),
+    'roll-dymo-30330': rollTemplate(2, 0.75, 'DYMO 30330 - Return Address'),
+    'roll-brother-dk1201': rollTemplate(3.54, 1.14, 'Brother DK-1201 - Standard Address'),
+    'roll-brother-dk1208': rollTemplate(3.54, 1.5, 'Brother DK-1208 - Large Address'),
+    'roll-brother-dk1209': rollTemplate(2.44, 1.14, 'Brother DK-1209 - Small Address'),
+    'roll-brother-dk1202': rollTemplate(3.94, 2.44, 'Brother DK-1202 - Shipping'),
+    'roll-4x6': rollTemplate(4, 6, 'Thermal 4 × 6 - Shipping (Zebra, Rollo, DYMO 4XL/5XL)'),
+    'roll-4x3': rollTemplate(4, 3, 'Thermal 4 × 3'),
+    'roll-4x2': rollTemplate(4, 2, 'Thermal 4 × 2'),
+    'roll-225x125': rollTemplate(2.25, 1.25, 'Thermal 2.25 × 1.25'),
+    [ROLL_CUSTOM_KEY]: rollTemplate(4, 2.25, 'Custom size')
+};
+
 // Combined templates object (will be updated based on region)
-let TEMPLATES = { ...US_TEMPLATES };
+let TEMPLATES = { ...US_TEMPLATES, ...ROLL_TEMPLATES };
 
 let currentRegion = 'US';
 

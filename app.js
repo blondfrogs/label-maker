@@ -1174,6 +1174,24 @@ function loadRegionFromStorage() {
     }
 }
 
+// Show when the site was last updated, using the date the web server reports
+// for this page (on GitHub Pages that is the time of the last deployment).
+function showUpdatedDate() {
+    const holder = document.getElementById('updatedAt');
+    const dateElement = document.getElementById('updatedAtDate');
+    if (!holder || !dateElement) return;
+
+    const modified = new Date(document.lastModified);
+    // When the server reports no date, browsers substitute the current time,
+    // which would be misleading, so show nothing in that case.
+    if (isNaN(modified) || Math.abs(Date.now() - modified.getTime()) < 5000) return;
+
+    dateElement.dateTime = modified.toISOString();
+    dateElement.textContent = modified.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    holder.title = 'Last updated ' + modified.toLocaleString();
+    holder.hidden = false;
+}
+
 // Buttons and inputs declare what they do with data-click / data-change
 // attributes instead of inline onclick="..." handlers, so the page can run
 // under a Content-Security-Policy that blocks inline script.
@@ -1275,6 +1293,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Keep the footer copyright year current
     const copyrightYear = document.getElementById('copyrightYear');
     if (copyrightYear) copyrightYear.textContent = new Date().getFullYear();
+    showUpdatedDate();
     // Initialize templates dropdown, form labels, and format example (before loading region which may change them)
     updateTemplateDropdown();
     updateFormLabels();

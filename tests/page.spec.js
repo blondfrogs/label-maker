@@ -22,6 +22,15 @@ test('the footer shows the current year', async ({ page }) => {
     await expect(page.locator('#copyrightYear')).toHaveText(String(new Date().getFullYear()));
 });
 
+test('the page shows when it was last updated', async ({ page }) => {
+    const expected = await page.evaluate(() => new Date(document.lastModified).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }));
+    await expect(page.locator('#updatedAt')).toBeVisible();
+    await expect(page.locator('#updatedAtDate')).toHaveText(expected);
+    const box = await page.locator('#updatedAt').boundingBox();
+    const heading = await page.locator('h1').boundingBox();
+    expect(box.x).toBeGreaterThan(heading.x + 300); // on the right of the heading
+});
+
 test('tabs work with the arrow keys and expose their state', async ({ page }) => {
     await page.focus('#tab-upload');
     await page.keyboard.press('ArrowRight');

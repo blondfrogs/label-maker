@@ -22,6 +22,15 @@ body {
     margin: 0 auto;
 }
 
+/* "Updated <date>" in the top right corner of the card */
+.updated-at {
+    float: right;
+    margin: 4px 0 0 16px;
+    font-size: 12px;
+    color: #999;
+    white-space: nowrap;
+}
+
 h1 {
     color: #333;
     margin-bottom: 10px;

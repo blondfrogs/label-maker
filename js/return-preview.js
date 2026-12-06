@@ -59,6 +59,7 @@ function updateLabelPreview() {
     const labelWidth = template.width * PREVIEW_SCALE;
     const labelHeight = template.height * PREVIEW_SCALE;
     const edgePadding = Math.round(0.06 * PREVIEW_SCALE);
+    const sidePadding = Math.round(LABEL_SIDE_PADDING * PREVIEW_SCALE);
 
     // Update icon
     const hasIcon = selectedIcon !== 'none';
@@ -78,7 +79,7 @@ function updateLabelPreview() {
             let iconLeft = iconPosX * labelWidth - iconSize / 2;
             let iconTop = iconPosY * labelHeight - iconSize / 2;
             // Constrain to label bounds with padding (matching PDF behavior)
-            iconLeft = Math.max(edgePadding, Math.min(labelWidth - edgePadding - iconSize, iconLeft));
+            iconLeft = Math.max(sidePadding, Math.min(labelWidth - sidePadding - iconSize, iconLeft));
             iconTop = Math.max(edgePadding, Math.min(labelHeight - edgePadding - iconSize, iconTop));
             previewIcon.style.left = iconLeft + 'px';
             previewIcon.style.top = iconTop + 'px';
@@ -86,10 +87,10 @@ function updateLabelPreview() {
             // Use default position based on iconPosition setting
             const pos = getIconPosition();
             if (pos === 'left') {
-                previewIcon.style.left = edgePadding + 'px';
+                previewIcon.style.left = sidePadding + 'px';
                 previewIcon.style.top = verticalCenter + 'px';
             } else {
-                previewIcon.style.left = (labelWidth - iconSize - edgePadding) + 'px';
+                previewIcon.style.left = (labelWidth - iconSize - sidePadding) + 'px';
                 previewIcon.style.top = verticalCenter + 'px';
             }
         }
@@ -122,8 +123,8 @@ function updateLabelPreview() {
 
         // Reset text position when no icon - center text vertically
         previewText.style.position = 'absolute';
-        previewText.style.left = edgePadding + 'px';
-        previewText.style.width = (labelWidth - edgePadding * 2) + 'px';
+        previewText.style.left = sidePadding + 'px';
+        previewText.style.width = (labelWidth - sidePadding * 2) + 'px';
         previewText.style.top = '0px';
         previewText.style.marginLeft = '0';
         previewText.style.marginRight = '0';
@@ -201,9 +202,10 @@ function setupIconDragDrop() {
 
         // Use same edge padding as PDF (0.06 inches * 96 DPI)
         const edgePadding = Math.round(0.06 * PREVIEW_SCALE);
+        const sidePadding = Math.round(LABEL_SIDE_PADDING * PREVIEW_SCALE);
 
         // Constrain to label bounds with padding (matching PDF behavior)
-        newX = Math.max(edgePadding, Math.min(rect.width - edgePadding - iconSize, newX));
+        newX = Math.max(sidePadding, Math.min(rect.width - sidePadding - iconSize, newX));
         newY = Math.max(edgePadding, Math.min(rect.height - edgePadding - iconSize, newY));
 
         // Minimum text width to prevent wrapping (40% of label width)
@@ -216,21 +218,21 @@ function setupIconDragDrop() {
 
         // If icon is on left side, limit how far right it can go
         if (iconCenterX < labelCenterX) {
-            const maxIconRight = rect.width - edgePadding - minTextWidth - currentIconPadding;
+            const maxIconRight = rect.width - sidePadding - minTextWidth - currentIconPadding;
             if (newX + iconSize > maxIconRight) {
                 newX = maxIconRight - iconSize;
             }
         }
         // If icon is on right side, limit how far left it can go
         else if (iconCenterX > labelCenterX) {
-            const minIconLeft = edgePadding + minTextWidth + currentIconPadding;
+            const minIconLeft = sidePadding + minTextWidth + currentIconPadding;
             if (newX < minIconLeft) {
                 newX = minIconLeft;
             }
         }
 
         // Re-apply edge constraints after text width constraints
-        newX = Math.max(edgePadding, Math.min(rect.width - edgePadding - iconSize, newX));
+        newX = Math.max(sidePadding, Math.min(rect.width - sidePadding - iconSize, newX));
 
         // Calculate center of icon (update after constraints)
         const finalIconCenterX = newX + iconSize / 2;
@@ -339,6 +341,7 @@ function updatePreviewTextPosition(iconX, iconY, iconSize, labelWidth, labelHeig
 
     // Match PDF padding exactly: 0.06 inches * 96 DPI = ~6px
     const edgePadding = Math.round(0.06 * PREVIEW_SCALE);
+    const sidePadding = Math.round(LABEL_SIDE_PADDING * PREVIEW_SCALE);
     const currentIconPadding = iconTextPadding;
 
     let textLeft, textWidth;
@@ -348,16 +351,16 @@ function updatePreviewTextPosition(iconX, iconY, iconSize, labelWidth, labelHeig
 
     if (isHorizontallyCentered) {
         // Icon is horizontally centered - text goes full width below or above
-        textLeft = edgePadding;
-        textWidth = labelWidth - (edgePadding * 2);
+        textLeft = sidePadding;
+        textWidth = labelWidth - (sidePadding * 2);
     } else if (iconCenterX < labelWidth / 2) {
         // Icon is on left side - text to the right of icon
         textLeft = iconRight + currentIconPadding;
-        textWidth = labelWidth - edgePadding - iconRight - currentIconPadding;
+        textWidth = labelWidth - sidePadding - iconRight - currentIconPadding;
     } else {
         // Icon is on right side - text on left
-        textLeft = edgePadding;
-        textWidth = iconX - edgePadding - currentIconPadding;
+        textLeft = sidePadding;
+        textWidth = iconX - sidePadding - currentIconPadding;
     }
 
     // Apply horizontal positions first so we can measure text height

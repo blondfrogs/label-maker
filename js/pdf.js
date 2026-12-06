@@ -96,8 +96,10 @@ function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = g
         }
     }
 
-    // Label printers cannot print right up to the edge, so keep text further in
+    // Gap above and below the text (label printers cannot print right up to the edge)
     const padding = template.roll ? 0.12 : 0.06;
+    // Gap at the left and right edges
+    const sidePadding = LABEL_SIDE_PADDING;
 
     // Calculate icon size based on label height (icon is square)
     const iconSize = hasIcon ? Math.min(template.height * 0.6, template.width * 0.2, 0.5) : 0;
@@ -116,7 +118,7 @@ function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = g
         iconY = y + (iconPosY * template.height) - (iconSize / 2);
 
         // Constrain to label bounds
-        iconX = Math.max(x + padding, Math.min(x + template.width - padding - iconSize, iconX));
+        iconX = Math.max(x + sidePadding, Math.min(x + template.width - sidePadding - iconSize, iconX));
         iconY = Math.max(y + padding, Math.min(y + template.height - padding - iconSize, iconY));
 
         // Determine if icon is on left or right half to adjust text
@@ -131,8 +133,8 @@ function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = g
 
         if (isHorizontallyCentered) {
             // Icon is centered - text goes below if icon is in top half, above if in bottom
-            textStartX = x + padding;
-            textMaxWidth = template.width - (padding * 2);
+            textStartX = x + sidePadding;
+            textMaxWidth = template.width - (sidePadding * 2);
             if (iconCenterY < labelCenterY) {
                 // Icon in top half, text starts below icon
                 textStartY = iconY + iconSize + iconPadding;
@@ -141,49 +143,69 @@ function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = g
         } else if (iconCenterX < labelCenterX) {
             // Icon is on left side
             textStartX = iconX + iconSize + iconPadding;
-            textMaxWidth = template.width - padding - (iconX - x) - iconSize - iconPadding;
+            textMaxWidth = template.width - sidePadding - (iconX - x) - iconSize - iconPadding;
         } else {
             // Icon is on right side
-            textStartX = x + padding;
-            textMaxWidth = iconX - x - padding - iconPadding;
+            textStartX = x + sidePadding;
+            textMaxWidth = iconX - x - sidePadding - iconPadding;
         }
     } else if (hasIcon && iconPosition === 'left') {
-        iconX = x + padding;
+        iconX = x + sidePadding;
         // Center icon vertically within the label
         iconY = y + (template.height / 2) - iconSize;
-        textStartX = x + padding + iconSize + iconPadding;
-        textMaxWidth = template.width - (padding * 2) - iconSize - iconPadding;
+        textStartX = x + sidePadding + iconSize + iconPadding;
+        textMaxWidth = template.width - (sidePadding * 2) - iconSize - iconPadding;
     } else if (hasIcon && iconPosition === 'right') {
-        textStartX = x + padding;
-        textMaxWidth = template.width - (padding * 2) - iconSize - iconPadding;
-        iconX = x + template.width - padding - iconSize;
+        textStartX = x + sidePadding;
+        textMaxWidth = template.width - (sidePadding * 2) - iconSize - iconPadding;
+        iconX = x + template.width - sidePadding - iconSize;
         // Center icon vertically within the label
         iconY = y + (template.height / 2) - iconSize;
     } else {
-        textStartX = x + padding;
-        textMaxWidth = template.width - (padding * 2);
+        textStartX = x + sidePadding;
+        textMaxWidth = template.width - (sidePadding * 2);
     }
 
     const maxHeight = template.height - (padding * 2) - startPadding;
 
-    // Auto-fit: Find optimal font size that fits all content
-    let fontSize = baseFontSize;
-    let totalHeight;
-
-    do {
-        pdf.setFontSize(fontSize);
-        const lineSpacing = (fontSize / 72) * lineSpacingRatio; // Convert pt to inches
-        totalHeight = 0;
-
+    // Size of the text block at a font size, wrapping exactly as it will be drawn
+    // (the bold name line is drawn one point larger than the rest)
+    const measure = (size) => {
+        let lineCount = 0;
+        let wrapped = false;
         for (const line of filteredLines) {
             pdf.setFont(fontFamily, line.isBold ? "bold" : "normal");
-            const wrappedLines = pdf.splitTextToSize(line.text, textMaxWidth);
-            totalHeight += wrappedLines.length * lineSpacing;
+            pdf.setFontSize(line.isBold ? size + 1 : size);
+            const count = pdf.splitTextToSize(line.text, textMaxWidth).length;
+            if (count > 1) wrapped = true;
+            lineCount += count;
         }
+        return { height: lineCount * (size / 72) * lineSpacingRatio, wrapped };
+    };
 
-        if (totalHeight <= maxHeight) break;
-        fontSize -= 0.5;
-    } while (fontSize >= minFontSize);
+    // Auto-fit. A long name or street looks better slightly smaller than broken
+    // over two lines, so first try up to 2pt smaller to keep every line whole.
+    let fontSize = null;
+    let totalHeight;
+    const noWrapFloor = Math.max(minFontSize, baseFontSize - 2);
+    for (let size = baseFontSize; size >= noWrapFloor; size -= 0.5) {
+        const fit = measure(size);
+        if (!fit.wrapped && fit.height <= maxHeight) {
+            fontSize = size;
+            totalHeight = fit.height;
+            break;
+        }
+    }
+
+    // Otherwise let long lines wrap and use the largest size that fits the height
+    if (fontSize === null) {
+        fontSize = baseFontSize;
+        for (;;) {
+            totalHeight = measure(fontSize).height;
+            if (totalHeight <= maxHeight || fontSize <= minFontSize) break;
+            fontSize -= 0.5;
+        }
+    }
 
     // Draw icon if present
     if (hasIcon && iconDataUrl && iconX !== undefined && iconY !== undefined) {

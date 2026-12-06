@@ -123,8 +123,16 @@ function updateLabelPreview() {
 
         // Reset text position when no icon - center text vertically
         previewText.style.position = 'absolute';
-        previewText.style.left = sidePadding + 'px';
-        previewText.style.width = (labelWidth - sidePadding * 2) + 'px';
+        if (getTextPosition() === 'center') {
+            // The address sits in the middle as a block, as in the PDF
+            previewText.style.width = 'max-content';
+            previewText.style.maxWidth = (labelWidth - sidePadding * 2) + 'px';
+            previewText.style.left = Math.max(sidePadding, (labelWidth - previewText.offsetWidth) / 2) + 'px';
+        } else {
+            previewText.style.maxWidth = '';
+            previewText.style.left = sidePadding + 'px';
+            previewText.style.width = (labelWidth - sidePadding * 2) + 'px';
+        }
         previewText.style.top = '0px';
         previewText.style.marginLeft = '0';
         previewText.style.marginRight = '0';

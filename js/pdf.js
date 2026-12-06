@@ -223,16 +223,30 @@ function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = g
     const textBlockTop = y + (template.height - totalHeight) / 2;
     let currentY = textStartY !== null ? textStartY : textBlockTop + lineSpacing * 0.85;
 
+    // The lines as they will be drawn, with their widths
+    const drawLines = [];
     for (const line of filteredLines) {
         pdf.setFont(fontFamily, line.isBold ? "bold" : "normal");
         pdf.setFontSize(line.isBold ? fontSize + 1 : fontSize);
-
-        const wrappedLines = pdf.splitTextToSize(line.text, textMaxWidth);
-        for (const wrappedLine of wrappedLines) {
-            if (currentY > y + template.height - padding) break;
-            pdf.text(wrappedLine, textStartX, currentY);
-            currentY += lineSpacing;
+        for (const text of pdf.splitTextToSize(line.text, textMaxWidth)) {
+            drawLines.push({ text, isBold: line.isBold, width: pdf.getTextWidth(text) });
         }
+    }
+
+    // Centre the address across the label as one block: every line starts at
+    // the same place, and the longest line has equal space on both sides.
+    // (With an icon, the text stays beside the icon.)
+    if (!hasIcon && getTextPosition() === 'center' && drawLines.length > 0) {
+        const blockWidth = Math.max(...drawLines.map(line => line.width));
+        textStartX = x + Math.max(sidePadding, (template.width - blockWidth) / 2);
+    }
+
+    for (const line of drawLines) {
+        if (currentY > y + template.height - padding) break;
+        pdf.setFont(fontFamily, line.isBold ? "bold" : "normal");
+        pdf.setFontSize(line.isBold ? fontSize + 1 : fontSize);
+        pdf.text(line.text, textStartX, currentY);
+        currentY += lineSpacing;
     }
 }
 
@@ -356,7 +370,7 @@ async function generateLabelsPDF(addresses, { drawOps = null, withIcon = false }
         const drawImage = pdf.addImage.bind(pdf);
         pdf.text = (text, x, y, ...rest) => {
             const font = pdf.getFont();
-            drawOps.push({ type: 'text', page: currentPage, text, x, y, size: pdf.getFontSize(), fontName: font.fontName, bold: font.fontStyle === 'bold' });
+            drawOps.push({ type: 'text', page: currentPage, text, x, y, width: pdf.getTextWidth(text), size: pdf.getFontSize(), fontName: font.fontName, bold: font.fontStyle === 'bold' });
             return drawText(text, x, y, ...rest);
         };
         pdf.addImage = (data, format, x, y, width, height, ...rest) => {

@@ -2392,3 +2392,13 @@ body.roll-template .full-sheet-option {
     font-size: 13px;
     color: #456;
 }
+
+/* Text position option */
+#textPositionOptions {
+    margin-top: 12px;
+}
+
+.text-position-hint {
+    font-size: 12px;
+    color: #888;
+}

@@ -60,6 +60,7 @@ const CLICK_ACTIONS = {
 
 const CHANGE_ACTIONS = {
     updateFontFromGlobal: () => updateFontFromGlobal(),
+    updateTextPosition: () => updateLabelPreview(),
     updateUploadPreviewStats: () => updateUploadPreviewStats(),
     updateManualStats: () => updateManualStats(),
     setIconColor: value => setIconColor(value),

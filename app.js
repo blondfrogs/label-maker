@@ -240,6 +240,28 @@ function updateFontPreview() {
     updateLabelPreview();
 }
 
+const MAX_SVG_BYTES = 1024 * 1024;
+
+// Validate an uploaded SVG and give it an explicit size so every browser can
+// draw it to a canvas (Firefox refuses SVGs that have no width/height).
+// Returns the cleaned SVG text, or null if the file is not an SVG.
+function prepareSvgForRaster(svgText) {
+    const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
+    const root = doc.documentElement;
+    if (!root || root.nodeName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) {
+        return null;
+    }
+    doc.querySelectorAll('script, foreignObject').forEach(el => el.remove());
+    if (!root.getAttribute('viewBox')) {
+        const w = parseFloat(root.getAttribute('width'));
+        const h = parseFloat(root.getAttribute('height'));
+        if (w > 0 && h > 0) root.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    }
+    root.setAttribute('width', '100');
+    root.setAttribute('height', '100');
+    return new XMLSerializer().serializeToString(doc);
+}
+
 // Handle custom SVG upload
 function setupCustomIconUpload() {
     const input = document.getElementById('customIconInput');
@@ -248,8 +270,20 @@ function setupCustomIconUpload() {
             const file = e.target.files[0];
             if (!file) return;
 
+            // Reset input so the same file can be chosen again
+            input.value = '';
+
+            if (file.size > MAX_SVG_BYTES) {
+                alert('That SVG is too large. Please use a file under 1 MB.');
+                return;
+            }
+
             try {
-                const svgText = await file.text();
+                const svgText = prepareSvgForRaster(await file.text());
+                if (!svgText) {
+                    alert('Error loading SVG. Please make sure it\'s a valid SVG file.');
+                    return;
+                }
 
                 // Convert SVG to data URL for use in PDF
                 const blob = new Blob([svgText], { type: 'image/svg+xml' });
@@ -266,13 +300,23 @@ function setupCustomIconUpload() {
                     customIconData = canvas.toDataURL('image/png');
                     URL.revokeObjectURL(url);
 
+                    // A custom icon replaces any emoji
+                    clearEmoji();
+
                     // Update UI
                     selectedIcon = 'custom';
+                    useCustomIconPosition = false;
+                    iconPosX = 0.5;
+                    iconPosY = 0.5;
                     document.querySelectorAll('.icon-option').forEach(opt => {
                         opt.classList.remove('selected');
                     });
                     document.getElementById('customIconName').textContent = file.name;
                     document.getElementById('clearCustomIcon').style.display = '';
+
+                    // Show the icon in the label preview
+                    updatePreviewControlsVisibility();
+                    updateLabelPreview();
                 };
                 img.onerror = () => {
                     alert('Error loading SVG. Please make sure it\'s a valid SVG file.');
@@ -284,9 +328,6 @@ function setupCustomIconUpload() {
                 console.error('Error reading SVG file:', error);
                 alert('Error reading file. Please try again.');
             }
-
-            // Reset input
-            input.value = '';
         });
     }
 }
@@ -358,6 +399,7 @@ function getEmojiDataUrl(emoji) {
 
 // Handle icon color change
 function setIconColor(color) {
+    if (!/^#[0-9a-f]{6}$/i.test(color)) return;
     iconColor = color;
     // Regenerate cached icons with new color
     iconCache = {};
@@ -406,7 +448,7 @@ function selectEmoji(emoji) {
     const display = document.getElementById('selectedEmojiDisplay');
     if (actions) actions.style.display = 'flex';
     if (display) {
-        display.innerHTML = `Selected: <span class="emoji-large">${emoji}</span>`;
+        display.innerHTML = `Selected: <span class="emoji-large">${escapeHtml(emoji)}</span>`;
     }
 
     // Close the dropdown
@@ -566,7 +608,7 @@ function updateLabelPreview() {
 
         // Update icon content
         if (selectedIcon === 'emoji' && currentEmoji) {
-            previewIconContent.innerHTML = currentEmoji;
+            previewIconContent.textContent = currentEmoji;
             previewIconContent.style.fontSize = (iconSize * 0.8) + 'px';
         } else if (selectedIcon === 'custom' && customIconData) {
             previewIconContent.innerHTML = `<img src="${customIconData}" style="width:100%;height:100%">`;
@@ -1071,8 +1113,78 @@ function loadRegionFromStorage() {
     }
 }
 
+// Buttons and inputs declare what they do with data-click / data-change
+// attributes instead of inline onclick="..." handlers, so the page can run
+// under a Content-Security-Policy that blocks inline script.
+const CLICK_ACTIONS = {
+    setRegion: arg => setRegion(arg),
+    switchTab: arg => switchTab(arg),
+    selectIcon: arg => selectIcon(arg),
+    pickIconColor: arg => {
+        document.getElementById('iconColor').value = arg;
+        setIconColor(arg);
+    },
+    chooseCustomIcon: () => document.getElementById('customIconInput').click(),
+    editUploadAddress: arg => editUploadAddress(Number(arg)),
+    deleteUploadAddress: arg => deleteUploadAddress(Number(arg)),
+    editManualAddress: arg => editManualAddress(Number(arg)),
+    deleteManualAddress: arg => deleteManualAddress(Number(arg)),
+    resetSkipLabels: () => resetSkipLabels(),
+    downloadExampleCSV: () => downloadExampleCSV(),
+    downloadExampleExcel: () => downloadExampleExcel(),
+    saveAddress: () => saveAddress(),
+    cancelEdit: () => cancelEdit(),
+    cancelPreview: () => cancelPreview(),
+    generateFromPreview: () => generateFromPreview(),
+    exportUploadedAddressesCSV: () => exportUploadedAddressesCSV(),
+    clearAllAddresses: () => clearAllAddresses(),
+    generateFromManual: () => generateFromManual(),
+    exportManualAddressesCSV: () => exportManualAddressesCSV(),
+    toggleIconOptions: () => toggleIconOptions(),
+    toggleEmojiPicker: () => toggleEmojiPicker(),
+    clearEmoji: () => clearEmoji(),
+    clearCustomIcon: () => clearCustomIcon(),
+    resetIconPosition: () => resetIconPosition(),
+    generateReturnLabels: () => generateReturnLabels(),
+    clearReturnForm: () => clearReturnForm()
+};
+
+const CHANGE_ACTIONS = {
+    updateFontFromGlobal: () => updateFontFromGlobal(),
+    updateFontFromReturn: () => updateFontFromReturn(),
+    updateUploadPreviewStats: () => updateUploadPreviewStats(),
+    updateManualStats: () => updateManualStats(),
+    setIconColor: value => setIconColor(value),
+    setIconPosition: value => setIconPosition(value),
+    toggleSnap: value => toggleSnap(value)
+};
+
+function setupActionHandlers() {
+    document.addEventListener('click', (e) => {
+        const el = e.target.closest('[data-click]');
+        if (!el) return;
+        const action = CLICK_ACTIONS[el.dataset.click];
+        if (!action) return;
+        if (el.tagName === 'A') e.preventDefault();
+        action(el.dataset.arg);
+    });
+
+    document.addEventListener('change', (e) => {
+        const el = e.target.closest('[data-change]');
+        if (!el) return;
+        const action = CHANGE_ACTIONS[el.dataset.change];
+        if (!action) return;
+        action(el.dataset.pass === 'checked' ? el.checked : el.value);
+    });
+}
+
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', () => {
+    setupActionHandlers();
+
+    // Keep the footer copyright year current
+    const copyrightYear = document.getElementById('copyrightYear');
+    if (copyrightYear) copyrightYear.textContent = new Date().getFullYear();
     // Initialize templates dropdown, form labels, and format example (before loading region which may change them)
     updateTemplateDropdown();
     updateFormLabels();
@@ -1898,8 +2010,8 @@ function renderUploadPreviewList() {
                 <div class="preview-item-details">${display.address}<br>${escapeHtml(display.location)}</div>
             </div>
             <div class="preview-item-actions">
-                <button class="btn-edit" onclick="editUploadAddress(${index})">Edit</button>
-                <button class="btn-delete" onclick="deleteUploadAddress(${index})">Delete</button>
+                <button class="btn-edit" data-click="editUploadAddress" data-arg="${index}">Edit</button>
+                <button class="btn-delete" data-click="deleteUploadAddress" data-arg="${index}">Delete</button>
             </div>
         </div>
     `}).join('');
@@ -2224,12 +2336,13 @@ function clearForm() {
 // Helper to get display text for an address (handles both old and new formats)
 function getAddressDisplayText(addr) {
     const formatted = formatAddressForLabel(addr);
-    let addressDisplay = formatted.addressLine1;
+    // "address" is returned as HTML (it may contain a <br>), so escape the parts
+    let addressDisplay = escapeHtml(formatted.addressLine1 || '');
     if (formatted.addressLine2) {
         if (formatted.address2SameLine) {
-            addressDisplay += ' ' + formatted.addressLine2;
+            addressDisplay += ' ' + escapeHtml(formatted.addressLine2);
         } else {
-            addressDisplay += '<br>' + formatted.addressLine2;
+            addressDisplay += '<br>' + escapeHtml(formatted.addressLine2);
         }
     }
     return {
@@ -2275,8 +2388,8 @@ function updateAddressesList() {
                 <div class="preview-item-details">${display.address}<br>${escapeHtml(display.location)}</div>
             </div>
             <div class="preview-item-actions">
-                <button class="btn-edit" onclick="editManualAddress(${index})">Edit</button>
-                <button class="btn-delete" onclick="deleteManualAddress(${index})">Delete</button>
+                <button class="btn-edit" data-click="editManualAddress" data-arg="${index}">Edit</button>
+                <button class="btn-delete" data-click="deleteManualAddress" data-arg="${index}">Delete</button>
             </div>
         </div>
     `}).join('');

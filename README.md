@@ -93,6 +93,8 @@ Built with:
 
 The page carries a description, sharing tags and schema.org `WebApplication` data, and [llms.txt](llms.txt) describes the tool in plain text for AI assistants: what it does and cannot do, the file format, the templates and the steps to make labels. Keep `llms.txt` in step with the app when templates or input methods change (a test checks the template list).
 
+`sitemap.xml` lists the site's one page, for submitting in Google Search Console. The "Questions and answers" section at the bottom of the page is there partly so search engines have real text to match. `favicon.svg` is the site icon; `node tools/make-favicon.mjs` regenerates the PNG versions from it.
+
 `og-image.png` is the picture shown when the site's link is shared. Its source is `tools/og-image.html`; after editing that, regenerate the picture with `node tools/make-og-image.mjs`.
 
 A `robots.txt` in this repository would have no effect, because crawlers only read it from the root of `blondfrogs.github.io`.

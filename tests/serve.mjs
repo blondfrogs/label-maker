@@ -13,7 +13,8 @@ const types = {
     '.json': 'application/json; charset=utf-8',
     '.txt': 'text/plain; charset=utf-8',
     '.svg': 'image/svg+xml',
-    '.png': 'image/png'
+    '.png': 'image/png',
+    '.xml': 'application/xml; charset=utf-8'
 };
 
 http.createServer((req, res) => {

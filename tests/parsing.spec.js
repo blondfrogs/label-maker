@@ -37,6 +37,9 @@ const cases = [
     ['short rows and empty rows',
         'First Name,Last Name,Address 1,City,State,Zip\nJane,Doe,456 Oak Ave\n,,,,,',
         ['Jane Doe | 456 Oak Ave |  | ']],
+    ['city and state together in one column, ZIP in another',
+        'Fullname,Address,City State,Zip Code\nJohn Smith,123 Main St,"Salt Lake City, UT",84101\nAnn & Bob Lee,9 Elm Rd,Provo UT,84601\nJo Park,1 A St,Boston,2101',
+        ['John Smith | 123 Main St |  | Salt Lake City, UT 84101', 'Ann & Bob Lee | 9 Elm Rd |  | Provo, UT 84601', 'Jo Park | 1 A St |  | Boston 02101']],
     ['header only', 'First Name,Last Name,Address 1,City,State,Zip\n', []]
 ];
 
@@ -52,4 +55,12 @@ test('UK headings in any order switch the paper size to A4', async ({ page }) =>
         return [currentRegion, a.postalCode, a.city, a.firstName, a.lastName, a.address1];
     });
     expect(result).toEqual(['UK', 'NW1 6XE', 'London', 'Emma', 'Williams', '221B Baker Street']);
+});
+
+test('a combined City State column leaves nothing flagged as missing', async ({ page }) => {
+    const result = await page.evaluate(() => {
+        const [a] = parseData('Fullname,Address,City State,Zip Code\nJohn Smith,123 Main St,"Salt Lake City, UT",84101');
+        return [a.city, a.state, a.postalCode, addressProblems(a)];
+    });
+    expect(result).toEqual(['Salt Lake City', 'UT', '84101', []]);
 });

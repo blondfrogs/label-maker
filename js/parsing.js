@@ -84,6 +84,7 @@ const HEADER_ALIASES = {
     state: ['state', 'province', 'stateprovince', 'county', 'region', 'countyregion', 'st'],
     postalCode: ['zip', 'zipcode', 'postalcode', 'postcode', 'postal', 'zippostalcode', 'zippostcode'],
     country: ['country'],
+    cityState: ['citystate', 'cityst', 'citystateprovince', 'cityprovince', 'citycounty', 'towncounty', 'cityregion'],
     cityStateZip: ['citystatezip', 'citystatezipcode', 'citystatepostalcode', 'citypostcode', 'citystpostcode']
 };
 
@@ -129,11 +130,21 @@ function guessColumnsByPosition(headerRow) {
 function resolveColumns(headerRow) {
     const columns = mapHeaderColumns(headerRow);
     const hasName = columns.fullname !== undefined || columns.firstName !== undefined || columns.lastName !== undefined;
-    const hasPlace = columns.city !== undefined || columns.postalCode !== undefined || columns.cityStateZip !== undefined;
+    const hasPlace = columns.city !== undefined || columns.cityState !== undefined || columns.postalCode !== undefined || columns.cityStateZip !== undefined;
     if (hasName && columns.address1 !== undefined && hasPlace) {
         return { columns, guessed: false };
     }
     return { columns: guessColumnsByPosition(headerRow), guessed: true };
+}
+
+// Split a combined "City, ST" cell into its two parts. Without a comma, a
+// trailing two-letter code ("Salt Lake City UT") is taken as the state.
+function splitCityState(value) {
+    const comma = value.lastIndexOf(',');
+    if (comma > 0) return [value.slice(0, comma).trim(), value.slice(comma + 1).trim()];
+    const match = value.match(/^(.+)\s+([A-Za-z]{2})$/);
+    if (match) return [match[1].trim(), match[2]];
+    return [value, ''];
 }
 
 function parseData(content) {
@@ -173,7 +184,7 @@ function parseRows(rows, columnsOverride = null) {
     ));
 
     const columns = columnsOverride || resolveColumns(rows[0]).columns;
-    const hasPlace = columns.city !== undefined || columns.postalCode !== undefined;
+    const hasPlace = columns.city !== undefined || columns.cityState !== undefined || columns.postalCode !== undefined;
 
     return dataRows.map(row => {
         const get = field => (columns[field] === undefined ? '' : row[columns[field]] || '');
@@ -208,6 +219,16 @@ function parseRows(rows, columnsOverride = null) {
             postalCode: get('postalCode'),
             country: get('country')
         };
+        // A combined "City State" column fills in whichever of the two has no column of its own
+        if (get('cityState')) {
+            const [city, state] = splitCityState(get('cityState'));
+            if (!address.city && !address.state) {
+                address.city = city;
+                address.state = state;
+            } else if (!address.city) {
+                address.city = get('cityState');
+            }
+        }
         const hasContent = Object.values(address).some(value => value !== '' && value !== false);
         return hasContent ? address : null;
     }).filter(item => item !== null);

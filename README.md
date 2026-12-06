@@ -88,6 +88,12 @@ Built with:
 - Text from uploaded files is escaped before it is shown on the page.
 - Addresses you enter are remembered in your browser's local storage so they are there next time. The "Forget saved addresses" link at the bottom of the page removes them.
 
+## Search engines and AI assistants
+
+The page carries a description, sharing tags and schema.org `WebApplication` data, and [llms.txt](llms.txt) describes the tool in plain text for AI assistants: what it does and cannot do, the file format, the templates and the steps to make labels. Keep `llms.txt` in step with the app when templates or input methods change (a test checks the template list).
+
+A `robots.txt` in this repository would have no effect, because crawlers only read it from the root of `blondfrogs.github.io`.
+
 ## Local Development
 
 Simply open `index.html` in any modern web browser. No build process or dependencies to install!

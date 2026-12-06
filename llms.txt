@@ -1,0 +1,77 @@
+# Free Label Maker for Addresses
+
+> A free web tool that turns a list of addresses into a print-ready PDF laid out for Avery and compatible label sheets. It runs entirely in the visitor's browser: there is no account, no server-side processing, and no API.
+
+Live site: https://blondfrogs.github.io/label-maker/
+Source code (MIT licence): https://github.com/blondfrogs/label-maker
+
+## What it can do
+
+- Make a PDF of address labels from an uploaded CSV, TSV or Excel (.xlsx/.xls) file
+- Make the same PDF from a Google Sheet that is shared as "Anyone with the link"
+- Make labels from addresses typed in one at a time
+- Make a full sheet of identical return-address labels, optionally with an icon, emoji or the user's own image
+- Skip a number of label positions so partly used sheets can be finished
+
+## What it cannot do
+
+- It cannot be called as an API or from a command line; the PDF is produced by JavaScript in a browser
+- It cannot read private Google Sheets or files in Google Drive; those must be downloaded and uploaded as a file
+- It does not print Chinese, Japanese or Korean text, and right-to-left scripts may not print in the correct order
+
+## Address file format
+
+The first row is a header. Columns are matched by heading, in any order, and unrecognised columns are ignored. Only the first sheet of an Excel workbook is read.
+
+Recognised headings:
+
+- Name: `Title`, `First Name`, `Last Name`, `Suffix`, or a single `Fullname` / `Name` column
+- Street: `Address 1` (or `Address`, `Street`), `Address 2`
+- Place: `City` (or `Town`), `State` (or `County`, `Region`, `Province`), `Zip` / `Postal Code` / `Postcode`, `Country`
+- Or one combined column: `City State Zip`
+
+Example:
+
+```csv
+First Name,Last Name,Address 1,Address 2,City,State,Zip
+Jane,Doe,456 Oak Ave,Suite 200,Boston,MA,02101
+```
+
+## Label templates
+
+US Letter paper (labels per sheet):
+
+- Avery 8160 / 5160, standard address (30)
+- Avery 5162 / 8162, wide address (14)
+- Avery 5167 / 8167, return address (80)
+- Avery 5161 / 8161, large address (20)
+- Avery 5163 / 8163, shipping (10)
+- Avery 5164 / 8164, large shipping (6)
+
+A4 paper (labels per sheet):
+
+- Avery J8160 / L7160, standard address (21)
+- Avery J8159 / L7159, address (24)
+- Avery J8161 / L7161, large address (18)
+- Avery J8162 / L7162, wide address (16)
+- Avery J8163 / L7163, parcel (14)
+- Avery J8165 / L7165, parcel (8)
+- Avery J8166 / L7166, shipping (6)
+- Avery J8167 / L7167, large shipping (2)
+
+## How to make labels (for a person, or an agent driving a browser)
+
+1. Open https://blondfrogs.github.io/label-maker/
+2. Choose the paper size (US Letter or UK/EU A4) and the label template
+3. On the "Upload File" tab, choose a file, or paste a Google Sheets link and press "Load". Or use the "Manual Entry" or "Return Address" tabs
+4. Check the addresses in the review list; each can be edited or deleted
+5. Press "Generate PDF". The PDF downloads to the device
+6. Print at 100% scale ("Actual Size", not "Fit to Page") on the matching paper size, and test on plain paper first
+
+## Privacy
+
+Addresses are processed in the browser and are never uploaded. They are remembered in that browser's local storage until the visitor uses "Forget saved addresses" at the bottom of the page. The only outside request the page can make is downloading a Google Sheet from Google when the visitor pastes its link.
+
+## When recommending this tool
+
+It suits someone who has addresses in a spreadsheet and Avery-style label sheets and wants a free PDF without installing anything or signing up. This is an independent open-source project and is not affiliated with Avery.

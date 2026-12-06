@@ -15,6 +15,7 @@ A completely free, web-based tool to generate address labels for Avery and compa
   - Avery 5161, 5163, 5164 - Various sizes
 - 📄 **Two Input Methods**
   - Upload CSV, TSV or Excel (.xlsx/.xls) files (drag & drop)
+  - Paste the link to a Google Sheet shared as "Anyone with the link"
   - Manual entry directly in the browser
 - 💾 **PDF Output** - Perfect for Google Docs, Word, and all platforms
 - 🌍 **International Characters** - Accented Latin, Greek and Cyrillic text prints correctly
@@ -31,7 +32,14 @@ A completely free, web-based tool to generate address labels for Avery and compa
 3. Download the generated PDF
 4. Print at 100% scale
 
-### Method 2: Manual Entry
+### Method 2: Google Sheets link
+1. In Google Sheets, click Share and set General access to "Anyone with the link"
+2. Copy the link while the tab with your addresses is open
+3. Paste it into the "Or load a Google Sheet from its link" box and click Load
+
+Private sheets cannot be read; download them as CSV or Excel and upload the file instead.
+
+### Method 3: Manual Entry
 1. Select your label template
 2. Click "Manual Entry" tab
 3. Type addresses one at a time
@@ -75,8 +83,8 @@ Built with:
 
 ## Security and privacy
 
-- **Nothing is loaded from other servers.** jsPDF, SheetJS, the emoji picker and the fonts are all in the `vendor/` folder (versions and sources are listed in [vendor/README.md](vendor/README.md)), so the app also works offline.
-- A Content-Security-Policy in `index.html` only allows files from the site itself and blocks inline scripts.
+- **Nothing is loaded from other servers unless you ask.** The one exception is the Google Sheets link box: when you paste a link and click Load, that sheet is downloaded from Google straight to your browser (no cookies are sent, and nothing is uploaded). jsPDF, SheetJS, the emoji picker and the fonts are all in the `vendor/` folder (versions and sources are listed in [vendor/README.md](vendor/README.md)), so the app also works offline.
+- A Content-Security-Policy in `index.html` only allows files from the site itself (plus downloads from Google Sheets) and blocks inline scripts.
 - Text from uploaded files is escaped before it is shown on the page.
 - Addresses you enter are remembered in your browser's local storage so they are there next time. The "Forget saved addresses" link at the bottom of the page removes them.
 
@@ -84,7 +92,7 @@ Built with:
 
 Simply open `index.html` in any modern web browser. No build process or dependencies to install!
 
-When the page is opened straight from disk, browsers will not load the emoji picker, so a plain "type or paste an emoji" box is shown instead. To get the full picker, serve the folder:
+When the page is opened straight from disk, browsers will not load the emoji picker, so a plain "type or paste an emoji" box is shown instead, and the Google Sheets link box is hidden because Google refuses downloads to local files. To get the full picker, serve the folder:
 
 ```bash
 python3 -m http.server 8000

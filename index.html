@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Free Label Maker for Addresses</title>
-    <!-- Only files from this site may load or run; nothing is fetched from other servers. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+    <!-- Only files from this site may load or run. The one exception is downloading a Google Sheet when the user pastes its link. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; base-uri 'none'; form-action 'none'; object-src 'none'">
     <meta name="referrer" content="no-referrer">
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="styles.css">
@@ -70,6 +70,18 @@
                 <div class="drop-zone-hint">or click to browse</div>
             </div>
             <input type="file" id="fileInput" class="file-input" accept=".csv,.tsv,.txt,.xlsx,.xls">
+
+            <div class="sheet-link" id="sheetLink">
+                <label for="sheetLinkInput">Or load a Google Sheet from its link:</label>
+                <div class="sheet-link-row">
+                    <input type="url" id="sheetLinkInput" placeholder="https://docs.google.com/spreadsheets/d/..." autocomplete="off" spellcheck="false">
+                    <button type="button" class="btn btn-secondary" id="sheetLinkButton" data-click="loadSheetLink">Load</button>
+                </div>
+                <p class="sheet-link-hint">
+                    The sheet must be shared as "Anyone with the link". It is downloaded straight from Google to your browser;
+                    the tab that is open in the link is the one that is read.
+                </p>
+            </div>
 
             <div class="format-info">
                 <h3>Expected File Format</h3>

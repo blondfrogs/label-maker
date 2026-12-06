@@ -1547,37 +1547,117 @@ function showStatus(message, type) {
     status.style.display = 'block';
 }
 
-function parseCSVLine(line) {
-    const result = [];
-    let current = '';
+// Split delimited text (CSV, TSV or semicolon-separated) into rows of cells.
+// Follows the usual CSV rules: fields may be wrapped in double quotes, a quoted
+// field may contain the delimiter or line breaks, and "" inside quotes is a
+// literal quote. Line breaks inside a cell become spaces; blank rows are dropped.
+function parseDelimited(content) {
+    const text = content.replace(/^﻿/, '');
+    const delimiter = detectDelimiter(text);
+    const rows = [];
+    let row = [];
+    let cell = '';
     let inQuotes = false;
 
-    for (let i = 0; i < line.length; i++) {
-        const char = line[i];
-        if (char === '"') {
-            inQuotes = !inQuotes;
-        } else if (char === ',' && !inQuotes) {
-            result.push(current.trim());
-            current = '';
+    const endCell = () => {
+        row.push(cell.replace(/\s*[\r\n]+\s*/g, ' ').trim());
+        cell = '';
+    };
+    const endRow = () => {
+        endCell();
+        if (row.some(value => value !== '')) rows.push(row);
+        row = [];
+    };
+
+    for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        if (inQuotes) {
+            if (char === '"') {
+                if (text[i + 1] === '"') {
+                    cell += '"';
+                    i++;
+                } else {
+                    inQuotes = false;
+                }
+            } else {
+                cell += char;
+            }
+        } else if (char === '"') {
+            inQuotes = true;
+        } else if (char === delimiter) {
+            endCell();
+        } else if (char === '\n' || char === '\r') {
+            if (char === '\r' && text[i + 1] === '\n') i++;
+            endRow();
         } else {
-            current += char;
+            cell += char;
         }
     }
-    result.push(current.trim());
-    return result;
+    endRow();
+    return rows;
+}
+
+// Pick the separator used most often in the first line (outside quotes)
+function detectDelimiter(text) {
+    const counts = { '\t': 0, ',': 0, ';': 0 };
+    let inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        if (char === '"') {
+            inQuotes = !inQuotes;
+        } else if (!inQuotes) {
+            if (char === '\n' || char === '\r') break;
+            if (char in counts) counts[char]++;
+        }
+    }
+    let best = ',';
+    for (const candidate of ['\t', ',', ';']) {
+        if (counts[candidate] > counts[best]) best = candidate;
+    }
+    return best;
+}
+
+// Column headings we recognise for each address field, compared after
+// lowercasing and removing spaces and punctuation ("First Name" -> "firstname").
+const HEADER_ALIASES = {
+    title: ['title', 'prefix', 'salutation'],
+    firstName: ['firstname', 'first', 'givenname', 'forename'],
+    lastName: ['lastname', 'last', 'surname', 'familyname'],
+    suffix: ['suffix'],
+    fullname: ['fullname', 'name', 'recipient', 'addressee', 'contact', 'contactname'],
+    address1: ['address1', 'addressline1', 'address', 'street', 'streetaddress', 'street1', 'addr1'],
+    address2: ['address2', 'addressline2', 'street2', 'addr2', 'apt', 'apartment', 'unit', 'suite'],
+    city: ['city', 'town', 'towncity', 'citytown'],
+    state: ['state', 'province', 'stateprovince', 'county', 'region', 'countyregion', 'st'],
+    postalCode: ['zip', 'zipcode', 'postalcode', 'postcode', 'postal', 'zippostalcode', 'zippostcode'],
+    country: ['country'],
+    cityStateZip: ['citystatezip', 'citystatezipcode', 'citystatepostalcode', 'citypostcode', 'citystpostcode']
+};
+
+// Work out which column holds which field. Returns { field: columnIndex }.
+function mapHeaderColumns(headerRow) {
+    const columns = {};
+    headerRow.forEach((heading, index) => {
+        const key = heading.toLowerCase().replace(/[^a-z0-9]/g, '');
+        for (const [field, aliases] of Object.entries(HEADER_ALIASES)) {
+            if (aliases.includes(key) && columns[field] === undefined) {
+                columns[field] = index;
+                break;
+            }
+        }
+    });
+    return columns;
 }
 
 function parseData(content) {
-    const lines = content.trim().split('\n');
-    if (lines.length < 2) return [];
+    return parseRows(parseDelimited(content));
+}
 
-    // Parse header to detect format
-    let headerParts;
-    if (lines[0].includes('\t')) {
-        headerParts = lines[0].split('\t').map(p => p.trim().toLowerCase());
-    } else {
-        headerParts = parseCSVLine(lines[0]).map(p => p.toLowerCase());
-    }
+// Turn rows of cells (first row = headings) into address objects
+function parseRows(rows) {
+    if (rows.length < 2) return [];
+
+    const headerParts = rows[0].map(p => p.toLowerCase());
 
     // Detect region from headers and auto-switch if needed
     const hasUKHeaders = headerParts.some(h =>
@@ -1596,23 +1676,63 @@ function parseData(content) {
         showStatus('Detected US format - automatically switched to Letter templates.', 'success');
     }
 
-    // Detect if new format (has "first name" or similar columns)
+    // Spreadsheets store ZIP codes as numbers and drop leading zeros (02101 -> 2101)
+    const dataRows = rows.slice(1).map(row => row.map((cell, col) =>
+        (headerParts[col] || '').includes('zip') && /^\d{3,4}$/.test(cell) ? cell.padStart(5, '0') : cell
+    ));
+
+    // Preferred: read each column by its heading, so column order does not matter
+    const columns = mapHeaderColumns(rows[0]);
+    const hasName = columns.fullname !== undefined || columns.firstName !== undefined || columns.lastName !== undefined;
+    const hasPlace = columns.city !== undefined || columns.postalCode !== undefined;
+
+    if (hasName && columns.address1 !== undefined && (hasPlace || columns.cityStateZip !== undefined)) {
+        return dataRows.map(row => {
+            const get = field => (columns[field] === undefined ? '' : row[columns[field]] || '');
+
+            if (!hasPlace) {
+                // Simple format: one combined "City State Zip" column
+                const fullname = get('fullname') || [get('title'), get('firstName'), get('lastName'), get('suffix')].filter(Boolean).join(' ');
+                const address = [get('address1'), get('address2')].filter(Boolean).join(' ');
+                const cityStateZip = get('cityStateZip');
+                return (fullname || address || cityStateZip) ? { fullname, address, cityStateZip } : null;
+            }
+
+            let firstName = get('firstName');
+            let lastName = get('lastName');
+            if (!firstName && !lastName && get('fullname')) {
+                // A single name column: first word is the first name, the rest the last name
+                const nameParts = get('fullname').split(/\s+/);
+                firstName = nameParts[0];
+                lastName = nameParts.slice(1).join(' ');
+            }
+
+            const address = {
+                title: get('title'),
+                firstName,
+                lastName,
+                suffix: get('suffix'),
+                address1: get('address1'),
+                address2: get('address2'),
+                address2SameLine: false,
+                city: get('city'),
+                state: get('state'),
+                postalCode: get('postalCode'),
+                country: get('country')
+            };
+            const hasContent = Object.values(address).some(value => value !== '' && value !== false);
+            return hasContent ? address : null;
+        }).filter(item => item !== null);
+    }
+
+    // Fallback for unrecognised headings: read columns by position
     const isNewFormat = headerParts.some(h =>
         h.includes('first') || h.includes('last') || h.includes('postal') || h.includes('address 1')
     );
 
-    const dataLines = lines.slice(1);
-
-    return dataLines.map(line => {
-        let parts;
-        if (line.includes('\t')) {
-            parts = line.split('\t').map(p => p.trim());
-        } else {
-            parts = parseCSVLine(line);
-        }
-
+    return dataRows.map(parts => {
         if (isNewFormat && parts.length >= 7) {
-            // New expanded format: Title, First, Last, Suffix, Address1, Address2, City, State, PostalCode, Country
+            // Expanded format: Title, First, Last, Suffix, Address1, Address2, City, State, PostalCode, Country
             return {
                 title: parts[0] || '',
                 firstName: parts[1] || '',
@@ -1627,7 +1747,7 @@ function parseData(content) {
                 country: parts[9] || ''
             };
         } else if (parts.length >= 3) {
-            // Old 3-column format: Fullname, Address, CityStateZip
+            // Simple 3-column format: Fullname, Address, CityStateZip
             const fullname = parts[0];
             const address = parts[1];
             let cityStateZip;
@@ -1646,7 +1766,6 @@ function parseData(content) {
     }).filter(item => item !== null);
 }
 
-// Format address data for label - handles both old and new formats
 function formatAddressForLabel(addressData) {
     // Check if this is the new format (has firstName field) or old format
     if (addressData.firstName !== undefined) {
@@ -1960,46 +2079,36 @@ async function isSpreadsheetFile(file) {
     return isZip || isOldExcel;
 }
 
-// Convert the first sheet of an Excel workbook into tab-separated text,
-// which parseData() already understands.
-function spreadsheetToText(buffer) {
+// Read the first sheet of an Excel workbook as rows of cell text
+function spreadsheetToRows(buffer) {
     if (typeof XLSX === 'undefined') {
         throw new Error('Excel support could not be loaded. Please save the file as CSV and try again.');
     }
     const workbook = XLSX.read(buffer, { type: 'array' });
     const sheet = workbook.Sheets[workbook.SheetNames[0]];
-    if (!sheet) return '';
+    if (!sheet) return [];
 
     // raw:false gives each cell as it is displayed in Excel (keeps formatted ZIP codes)
     const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '', blankrows: false });
-    if (rows.length === 0) return '';
-
-    const header = rows[0].map(cell => String(cell).toLowerCase());
-    return rows.map((row, rowIndex) => row.map((cell, col) => {
-        let text = String(cell).replace(/[\t\r\n]+/g, ' ').trim();
-        // Excel stores ZIP codes as numbers and drops leading zeros (02101 -> 2101)
-        if (rowIndex > 0 && (header[col] || '').includes('zip') && /^\d{3,4}$/.test(text)) {
-            text = text.padStart(5, '0');
-        }
-        return text;
-    }).join('\t')).join('\n');
+    return rows
+        .map(row => row.map(cell => String(cell).replace(/\s*[\r\n\t]+\s*/g, ' ').trim()))
+        .filter(row => row.some(value => value !== ''));
 }
 
 async function handleFile(file) {
     showStatus('Processing file...', 'processing');
 
     try {
-        let content;
+        let addresses;
         if (await isSpreadsheetFile(file)) {
             if (file.size > MAX_SPREADSHEET_BYTES) {
                 showStatus('That spreadsheet is too large. Please use a file under 10 MB.', 'error');
                 return;
             }
-            content = spreadsheetToText(await file.arrayBuffer());
+            addresses = parseRows(spreadsheetToRows(await file.arrayBuffer()));
         } else {
-            content = await file.text();
+            addresses = parseData(await file.text());
         }
-        const addresses = parseData(content);
 
         if (addresses.length === 0) {
             showStatus('No valid addresses found in file. Please check the format.', 'error');

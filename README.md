@@ -53,6 +53,8 @@ John Smith,123 Main St,New York,NY,10001
 Jane Doe,456 Oak Ave,Boston,MA,02101
 ```
 
+Columns are matched by their headings, so they can be in any order and extra columns are ignored. Recognised headings include First Name, Last Name, Fullname/Name, Address 1, Address 2, City, State (or County/Region), Zip/Postal Code/Postcode and Country. Files with unrecognised headings are read by column position, as shown above. Comma, tab and semicolon separated files all work.
+
 ## About Avery 8160
 
 Avery 8160 labels are standard mailing labels with these specifications:

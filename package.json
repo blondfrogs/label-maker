@@ -1,0 +1,11 @@
+{
+  "name": "label-maker",
+  "private": true,
+  "description": "Browser tests for the label maker. The app itself has no build step or runtime dependencies.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}

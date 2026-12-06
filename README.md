@@ -17,6 +17,8 @@ A completely free, web-based tool to generate address labels for Avery and compa
   - Upload CSV, TSV or Excel (.xlsx/.xls) files (drag & drop)
   - Manual entry directly in the browser
 - 💾 **PDF Output** - Perfect for Google Docs, Word, and all platforms
+- 🌍 **International Characters** - Accented Latin, Greek and Cyrillic text prints correctly
+- 🖼️ **Icons** - Preset icons, emoji, or your own SVG, PNG or JPG on return labels
 - 🔒 **100% Client-Side** - Your data never leaves your browser
 - ✨ **No Installation** - No sign-up, no downloads, completely free
 - 🏪 **Works with Store Brands** - Compatible with Office Depot, Staples, and generic labels
@@ -67,27 +69,36 @@ Avery 8160 labels are standard mailing labels with these specifications:
 Built with:
 - Pure HTML, CSS, and JavaScript
 - [jsPDF](https://github.com/parallax/jsPDF) library for PDF generation
+- [DejaVu Fonts](https://dejavu-fonts.github.io/), embedded only when an address needs characters the built-in PDF fonts lack (Chinese, Japanese, Korean, Arabic and Hebrew are not supported)
 - Exact Avery 8160 specifications (0.5" top margin, 0.19" side margins, 2.75" horizontal pitch)
 - No backend required - fully static
 
-## Security
+## Security and privacy
 
-- Third-party libraries are pinned to exact versions and loaded with Subresource Integrity hashes, so a changed or tampered CDN file will not run:
-  - jsPDF 4.2.1 (PDF generation)
-  - SheetJS 0.20.3 (Excel upload and example .xlsx download)
-  - emoji-picker-element 1.30.0 with emoji-picker-element-data 1.9.0
-- A Content-Security-Policy in `index.html` blocks inline scripts and any script, connection, or frame not listed there.
+- **Nothing is loaded from other servers.** jsPDF, SheetJS, the emoji picker and the fonts are all in the `vendor/` folder (versions and sources are listed in [vendor/README.md](vendor/README.md)), so the app also works offline.
+- A Content-Security-Policy in `index.html` only allows files from the site itself and blocks inline scripts.
 - Text from uploaded files is escaped before it is shown on the page.
-
-When upgrading a library, update its version in the `<script>` tag **and** in the Content-Security-Policy, then regenerate the hash:
-
-```bash
-curl -s <library-url> | openssl dgst -sha384 -binary | openssl base64 -A
-```
+- Addresses you enter are remembered in your browser's local storage so they are there next time. The "Forget saved addresses" link at the bottom of the page removes them.
 
 ## Local Development
 
 Simply open `index.html` in any modern web browser. No build process or dependencies to install!
+
+When the page is opened straight from disk, browsers will not load the emoji picker, so a plain "type or paste an emoji" box is shown instead. To get the full picker, serve the folder:
+
+```bash
+python3 -m http.server 8000
+```
+
+### Tests
+
+The browser tests use [Playwright](https://playwright.dev/) and run on every pull request.
+
+```bash
+npm install
+npx playwright install chromium   # or skip this and run: PW_CHANNEL=chrome npm test
+npm test
+```
 
 ## Docker
 
@@ -124,5 +135,8 @@ Issues and pull requests are welcome! This is an open-source project maintained 
 ## Credits
 
 - Built with [jsPDF](https://github.com/parallax/jsPDF) for PDF generation
+- [SheetJS](https://sheetjs.com/) for reading and writing Excel files
+- [emoji-picker-element](https://github.com/nolanlawson/emoji-picker-element) for the emoji picker
+- [DejaVu Fonts](https://dejavu-fonts.github.io/) for international characters
 - Avery is a registered trademark of Avery Dennison Corporation
 - This is an independent tool not affiliated with Avery

@@ -21,7 +21,10 @@ http.createServer((req, res) => {
         res.writeHead(404).end('Not found');
         return;
     }
-    res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
+    res.writeHead(200, {
+        'Content-Type': types[path.extname(file)] || 'application/octet-stream',
+        'Last-Modified': fs.statSync(file).mtime.toUTCString()
+    });
     if (req.method === 'HEAD') res.end();
     else fs.createReadStream(file).pipe(res);
 }).listen(port, '127.0.0.1', () => console.log(`Serving ${root} on http://127.0.0.1:${port}`));

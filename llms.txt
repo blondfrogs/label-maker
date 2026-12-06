@@ -12,6 +12,7 @@ Source code (MIT licence): https://github.com/blondfrogs/label-maker
 - Make labels from addresses typed in one at a time
 - Make a full sheet of identical return-address labels, optionally with an icon, emoji or the user's own image
 - Skip a number of label positions so partly used sheets can be finished
+- Show and download a test sheet of sample addresses for any template, to check the layout and print alignment before using real labels
 
 ## What it cannot do
 

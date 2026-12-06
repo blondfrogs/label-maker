@@ -583,7 +583,11 @@
             <h2 class="step-title" id="step3Title"><span class="step-number" aria-hidden="true">3</span> Check and download</h2>
 
             <div class="sheet-preview" id="sheetPreview">
-                <p class="sheet-preview-empty" id="sheetPreviewEmpty">Add addresses in step 1 to see how your sheet will look.</p>
+                <div class="sheet-preview-empty" id="sheetPreviewEmpty">
+                    <p id="sheetPreviewEmptyText">Add addresses in step 1 to see how your sheet will look.</p>
+                    <button type="button" class="btn btn-secondary" id="showSampleSheet" data-click="showSampleSheet">Show a test sheet</button>
+                    <p class="sheet-preview-empty-hint">A test sheet fills the chosen template with sample addresses, so you can see the layout or print it on plain paper to check the alignment.</p>
+                </div>
                 <div id="sheetPreviewBody" hidden>
                     <div class="sheet-preview-bar">
                         <span id="sheetPreviewSummary"></span>
@@ -593,6 +597,10 @@
                             <button type="button" class="btn-page" id="sheetPreviewNext" data-click="previewNextPage" aria-label="Next page">›</button>
                         </span>
                     </div>
+                    <p class="sheet-preview-sample" id="sheetPreviewSample" hidden>
+                        Test sheet with sample addresses. Add your own in step 1 to replace them.
+                        <button type="button" class="link-button" data-click="hideSampleSheet">Hide test sheet</button>
+                    </p>
                     <canvas id="sheetPreviewCanvas" role="img" aria-label="Preview of the printed sheet"></canvas>
                     <p class="sheet-preview-note">Line breaks and positions match the PDF. Letter shapes may look slightly different.</p>
                 </div>

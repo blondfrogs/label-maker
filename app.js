@@ -1250,6 +1250,8 @@ const CLICK_ACTIONS = {
     clearCustomIcon: () => clearCustomIcon(),
     resetIconPosition: () => resetIconPosition(),
     downloadPdf: () => downloadPdf(),
+    showSampleSheet: () => setSampleSheet(true),
+    hideSampleSheet: () => setSampleSheet(false),
     previewPrevPage: () => changeSheetPreviewPage(-1),
     previewNextPage: () => changeSheetPreviewPage(1),
     clearReturnForm: () => clearReturnForm(),
@@ -2473,9 +2475,45 @@ function activeSource() {
     return 'upload';
 }
 
+// Test sheet: when the user asks for one and the tab that is showing has no
+// addresses yet, the sheet is filled with sample addresses instead.
+let sampleSheetRequested = false;
+
+function setSampleSheet(show) {
+    sampleSheetRequested = show;
+    sheetPreviewPage = 0;
+    renderSheetPreview();
+}
+
+// True when the test sheet (not the user's own addresses) is what would print
+function showingSampleSheet(source) {
+    return sampleSheetRequested && getOwnPrintList(source) === null;
+}
+
+// One full sheet of the sample addresses, repeated to fill every position
+function getSamplePrintList() {
+    const template = TEMPLATES[currentTemplate];
+    if (!template) return null;
+    const rows = getSampleAddresses();
+    const samples = parseRows(rows, resolveColumns(rows[0]).columns);
+    if (samples.length === 0) return null;
+
+    const labelsPerPage = template.cols * template.rows;
+    const skipCount = getSkipCount();
+    const list = Array.from({ length: labelsPerPage - skipCount }, (_, index) => samples[index % samples.length]);
+    return skipCount > 0 ? [...Array(skipCount).fill(null), ...list] : list;
+}
+
 // The labels that would be printed for a tab, in sheet order, with null for
 // each skipped position. Returns null when that tab has nothing to print yet.
 function getPrintList(source) {
+    const own = getOwnPrintList(source);
+    if (own === null && sampleSheetRequested) return getSamplePrintList();
+    return own;
+}
+
+// The same, for the user's own addresses only (never the test sheet)
+function getOwnPrintList(source) {
     const template = TEMPLATES[currentTemplate];
     if (!template) return null;
     const labelsPerPage = template.cols * template.rows;
@@ -2502,13 +2540,14 @@ function getPrintList(source) {
 // Make the PDF for the tab that is showing and download it
 async function downloadPdf() {
     const source = activeSource();
-    if (source === 'return' && !checkRequiredFields(['returnLast', 'returnAddress1', 'returnCity', 'returnPostalCode'])) {
+    const isSample = showingSampleSheet(source);
+    if (source === 'return' && !isSample && !checkRequiredFields(['returnLast', 'returnAddress1', 'returnCity', 'returnPostalCode'])) {
         return;
     }
     const list = getPrintList(source);
     if (!list) return;
 
-    if (source === 'return') saveReturnAddressToStorage();
+    if (source === 'return' && !isSample) saveReturnAddressToStorage();
 
     const template = TEMPLATES[currentTemplate];
     const labelsPerPage = template.cols * template.rows;
@@ -2521,13 +2560,19 @@ async function downloadPdf() {
     button.disabled = true;
     try {
         const pdf = await generateLabelsPDF(list);
-        pdf.save(source === 'return' ? `${currentTemplate}-return-labels.pdf` : `${currentTemplate}-labels.pdf`);
+        const fileKind = isSample ? 'test-sheet' : (source === 'return' ? 'return-labels' : 'labels');
+        pdf.save(`${currentTemplate}-${fileKind}.pdf`);
 
-        let message = `✓ Success! Generated ${labelCount} label${labelCount !== 1 ? 's' : ''} (${totalPages} page${totalPages !== 1 ? 's' : ''}).`;
+        let message = isSample
+            ? `✓ Success! Generated a test sheet of ${labelCount} sample label${labelCount !== 1 ? 's' : ''}.`
+            : `✓ Success! Generated ${labelCount} label${labelCount !== 1 ? 's' : ''} (${totalPages} page${totalPages !== 1 ? 's' : ''}).`;
         if (skipCount > 0) {
             message += ` Skipped first ${skipCount} position${skipCount !== 1 ? 's' : ''}.`;
         }
         message += ' PDF download started. Print it at 100% scale ("Actual Size"), not "Fit to Page".';
+        if (isSample) {
+            message += ' Print it on plain paper and hold it against a label sheet to check the alignment.';
+        }
         showStatus(message + pdf.fontNote, 'success');
     } catch (error) {
         console.error(error);
@@ -2592,13 +2637,16 @@ async function renderSheetPreview() {
     const template = TEMPLATES[currentTemplate];
 
     if (!list || !template) {
-        empty.textContent = source === 'return'
+        document.getElementById('sheetPreviewEmptyText').textContent = source === 'return'
             ? 'Fill in the return address in step 1 to see how your sheet will look.'
             : 'Add addresses in step 1 to see how your sheet will look.';
         empty.hidden = false;
         body.hidden = true;
         // On the return tab the button stays usable so it can point out what is missing
-        if (button) button.disabled = source !== 'return';
+        if (button) {
+            button.disabled = source !== 'return';
+            button.textContent = 'Download PDF';
+        }
         return;
     }
 
@@ -2617,13 +2665,19 @@ async function renderSheetPreview() {
     const images = await Promise.all(ops.map(op => (op.type === 'image' ? loadPreviewImage(op.data) : null)));
     if (run !== sheetPreviewRun) return; // something changed while this was being prepared
 
+    const isSample = showingSampleSheet(source);
     empty.hidden = true;
     body.hidden = false;
-    if (button) button.disabled = false;
+    if (button) {
+        button.disabled = false;
+        button.textContent = isSample ? 'Download test sheet' : 'Download PDF';
+    }
+    document.getElementById('sheetPreviewSample').hidden = !isSample;
 
     const labelCount = list.filter(address => address !== null).length;
-    document.getElementById('sheetPreviewSummary').textContent =
-        `${labelCount} label${labelCount !== 1 ? 's' : ''} on ${totalPages} page${totalPages !== 1 ? 's' : ''} · ${template.name}`;
+    document.getElementById('sheetPreviewSummary').textContent = isSample
+        ? `Test sheet · ${labelCount} sample label${labelCount !== 1 ? 's' : ''} · ${template.name}`
+        : `${labelCount} label${labelCount !== 1 ? 's' : ''} on ${totalPages} page${totalPages !== 1 ? 's' : ''} · ${template.name}`;
     document.getElementById('sheetPreviewPage').textContent = `Page ${sheetPreviewPage + 1} of ${totalPages}`;
     document.getElementById('sheetPreviewPager').hidden = totalPages < 2;
     document.getElementById('sheetPreviewPrev').disabled = sheetPreviewPage === 0;

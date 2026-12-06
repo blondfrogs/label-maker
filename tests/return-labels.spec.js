@@ -1,4 +1,4 @@
-const { test, expect, download, fillReturnAddress } = require('./helpers');
+const { test, expect, download, fillReturnAddress, csvFile } = require('./helpers');
 
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><script>window.__xss=1</script><circle cx="12" cy="12" r="10" fill="red"/></svg>';
 // A red PNG twice as wide as it is tall, made in the browser
@@ -33,7 +33,7 @@ test('preset icon and colour appear in the preview and the PDF', async ({ page }
     await expect(page.locator('#previewIconContent path')).toHaveAttribute('fill', '#c41e3a');
     await expect(page.locator('#iconColor')).toHaveValue('#c41e3a');
 
-    const plain = await page.evaluate(async () => { selectedIcon = 'none'; const size = (await generateLabelsPDF([getReturnAddressFromForm()])).output('arraybuffer').byteLength; selectedIcon = 'heart'; return size; });
+    const plain = await page.evaluate(async () => (await generateLabelsPDF([getReturnAddressFromForm()])).output('arraybuffer').byteLength);
     const pdf = await download(page, '#downloadButton');
     expect(pdf.name).toMatch(/return-labels\.pdf$/);
     expect(pdf.data.length).toBeGreaterThan(plain);
@@ -131,4 +131,35 @@ test('characters the font cannot print are reported', async ({ page }) => {
     await download(page, '#downloadButton');
     await expect(page.locator('#status')).toContainText('not available in the PDF font');
     await expect(page.locator('#status')).toContainText('田');
+});
+
+test('an icon chosen for return labels is not printed on other labels', async ({ page }) => {
+    const sizes = () => page.evaluate(async () => {
+        const size = async options => (await generateLabelsPDF(getPrintList(activeSource()), options)).output('arraybuffer').byteLength;
+        return { without: await size({}), withIcon: await size({ withIcon: true }) };
+    });
+    // Images placed by the code that draws the preview for the tab that is showing
+    const previewImages = () => page.evaluate(async () => {
+        const ops = [];
+        const source = activeSource();
+        await generateLabelsPDF(getPrintList(source), { drawOps: ops, withIcon: source === 'return' && !showingSampleSheet(source) });
+        return ops.filter(op => op.type === 'image').length;
+    });
+
+    await fillReturnAddress(page);
+    await openIconOptions(page);
+    await page.click('.icon-option[data-icon="heart"]');
+    expect(await previewImages()).toBe(30);
+    const returnPdf = await download(page, '#downloadButton');
+    const returnSizes = await sizes();
+    expect(returnPdf.data.length).toBe(returnSizes.withIcon);
+    expect(returnSizes.withIcon).toBeGreaterThan(returnSizes.without);
+
+    // Uploaded addresses: same icon still selected, but none on the labels
+    await page.click('#tab-upload');
+    await page.setInputFiles('#fileInput', csvFile('Fullname,Address,City,State,Zip\nJane Doe,456 Oak Ave,Boston,MA,02101\n'));
+    await expect(page.locator('#sheetPreviewSummary')).toContainText('1 label on 1 page');
+    expect(await previewImages()).toBe(0);
+    const uploadPdf = await download(page, '#downloadButton');
+    expect(uploadPdf.data.length).toBe((await sizes()).without);
 });

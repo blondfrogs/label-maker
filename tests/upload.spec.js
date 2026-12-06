@@ -112,24 +112,43 @@ test('manual entry adds an address and makes a PDF', async ({ page }) => {
 });
 
 // What the PDF code draws for some addresses on the chosen template: each piece of text with
-// how far it starts from the left edge of its label, in inches
+// the gap to the left and right edges of its label, in inches
 const drawnText = (page, csv, template = '8160') => page.evaluate(async ([csv, template]) => {
     currentTemplate = template;
     const t = TEMPLATES[template];
+    const round = value => Math.round(value * 1000) / 1000;
     const ops = [];
     await generateLabelsPDF(parseData(csv), { drawOps: ops });
     return ops.filter(op => op.type === 'text').map(op => {
-        const column = Math.round((op.x - t.sideMargin) / t.hPitch - 0.2);
-        return { text: op.text, column, inset: Math.round((op.x - (t.sideMargin + column * t.hPitch)) * 1000) / 1000, size: op.size };
+        const column = Math.floor((op.x - t.sideMargin) / t.hPitch);
+        const labelLeft = t.sideMargin + column * t.hPitch;
+        return { text: op.text, column, left: round(op.x - labelLeft), right: round(labelLeft + t.width - op.x - op.width), size: op.size };
     });
 }, [csv, template]);
 
-test('text keeps an eighth of an inch from the left edge of every label', async ({ page }) => {
-    const rows = Array.from({ length: 6 }, (_, i) => `Person ${i},${i} Main St,Provo,UT,84601`).join('\n');
+const SIX = 'Fullname,Address,City,State,Zip\n' + Array.from({ length: 6 }, (_, i) => `Person ${i},${i} Main Street,Provo,UT,84601`).join('\n');
+
+test('each address is centered across its label as a block', async ({ page }) => {
     for (const template of ['8160', '5167', '5163']) {
-        const text = await drawnText(page, 'Fullname,Address,City,State,Zip\n' + rows, template);
-        expect(text.length).toBeGreaterThan(0);
-        for (const item of text) expect(item.inset, `${template} column ${item.column}: ${item.text}`).toBe(0.125);
+        const text = await drawnText(page, SIX, template);
+        expect(text.length).toBe(18);
+        for (let label = 0; label < 6; label++) {
+            const lines = text.slice(label * 3, label * 3 + 3);
+            // Every line of an address starts at the same place...
+            expect(new Set(lines.map(line => line.left)).size, `${template} label ${label}`).toBe(1);
+            // ...and the longest line has the same space on both sides, never less than 1/8"
+            const tightest = Math.min(...lines.map(line => line.right));
+            expect(Math.abs(lines[0].left - tightest), `${template} label ${label}`).toBeLessThan(0.005);
+            expect(lines[0].left).toBeGreaterThanOrEqual(0.125);
+        }
+    }
+});
+
+test('text can be put at the left edge instead, an eighth of an inch in', async ({ page }) => {
+    await page.click('#moreOptions > summary');
+    await page.selectOption('#textPosition', 'left');
+    for (const template of ['8160', '5167', '5163']) {
+        for (const item of await drawnText(page, SIX, template)) expect(item.left, `${template}: ${item.text}`).toBe(0.125);
     }
 });
 

@@ -41,7 +41,7 @@ Uploaded addresses appear in a review list where each can be edited or deleted. 
 
 ### 2. Choose your labels
 
-Choose the paper size and label template. "More options" holds the font and Skip Labels, which leaves the first few positions blank so a partly used sheet can be finished; a small picture shows which positions will be skipped.
+Choose the paper size and label template. Each address is centered across its label as a block (its lines still line up on the left), which leaves the most room if a printer prints slightly off. "More options" can put it at the left edge instead, and also holds the font and Skip Labels, which leaves the first few positions blank so a partly used sheet can be finished; a small picture shows which positions will be skipped.
 
 #### Label printers
 

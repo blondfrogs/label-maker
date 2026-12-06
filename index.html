@@ -603,6 +603,16 @@
                     <span id="globalFontPreviewText" class="font-preview-text">This is the font you are selecting.</span>
                 </div>
 
+                <!-- Where the address sits across the label -->
+                <div class="font-selector-row" id="textPositionOptions">
+                    <label for="textPosition">Text position:</label>
+                    <select id="textPosition" data-change="updateTextPosition">
+                        <option value="center">Centered in the label (recommended)</option>
+                        <option value="left">At the left edge</option>
+                    </select>
+                    <span class="text-position-hint">Centered leaves the most room if your printer prints slightly off.</span>
+                </div>
+
             </details>
         </section>
 

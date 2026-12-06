@@ -43,6 +43,7 @@ templateSelect.addEventListener('change', (e) => {
     updateReturnTemplateInfo();
     updateSkipLabelsMax();
     updateSkipExample();
+    updateTemplateKind();
     updateLabelPreview();
 });
 
@@ -140,6 +141,8 @@ function resetSkipLabels() {
 
 // Region switching function
 function setRegion(region) {
+    // A label-printer template is the same for both regions, so keep it selected
+    const keepTemplate = isRollTemplate();
     currentRegion = region;
 
     // Update button styles
@@ -150,12 +153,12 @@ function setRegion(region) {
     const regionInfo = document.getElementById('regionInfo');
     if (region === 'US') {
         regionInfo.textContent = 'Paper: 8.5" × 11" (Letter)';
-        TEMPLATES = { ...US_TEMPLATES };
-        currentTemplate = '8160'; // Default US template
+        TEMPLATES = { ...US_TEMPLATES, ...ROLL_TEMPLATES };
+        if (!keepTemplate) currentTemplate = '8160'; // Default US template
     } else {
         regionInfo.textContent = 'Paper: 210 × 297mm (A4)';
-        TEMPLATES = { ...UK_TEMPLATES };
-        currentTemplate = 'J8160'; // Default UK template
+        TEMPLATES = { ...UK_TEMPLATES, ...ROLL_TEMPLATES };
+        if (!keepTemplate) currentTemplate = 'J8160'; // Default UK template
     }
 
     // Update template dropdown
@@ -176,6 +179,7 @@ function setRegion(region) {
     updateFormatExample();
     updateSkipLabelsMax();
     updateSkipExample();
+    updateTemplateKind();
 }
 
 // Update template dropdown based on current region
@@ -183,14 +187,20 @@ function updateTemplateDropdown() {
     const select = document.getElementById('templateSelect');
     select.innerHTML = '';
 
+    const sheets = document.createElement('optgroup');
+    sheets.label = currentRegion === 'US' ? 'Label sheets (US Letter)' : 'Label sheets (A4)';
+    const printers = document.createElement('optgroup');
+    printers.label = 'Label printers (one label per page)';
+
     Object.keys(TEMPLATES).forEach(key => {
         const t = TEMPLATES[key];
         const option = document.createElement('option');
         option.value = key;
         option.textContent = `${t.name} (${t.desc})${t.popular ? ' ⭐ Most Popular' : ''}`;
-        select.appendChild(option);
+        (t.roll ? printers : sheets).appendChild(option);
     });
 
+    select.append(sheets, printers);
     select.value = currentTemplate;
 }
 
@@ -198,6 +208,16 @@ function updateTemplateDropdown() {
 function updatePrintingInstructions() {
     const instructions = document.querySelector('.instructions ul');
     if (instructions) {
+        if (isRollTemplate()) {
+            const page = getPageSize();
+            instructions.innerHTML = `
+                <li><strong>Print Scale:</strong> Set to <strong>100%</strong> or "Actual Size" (NOT "Fit to Page")</li>
+                <li><strong>Paper Size:</strong> In the print dialog choose your label (${formatInches(page.width)} × ${formatInches(page.height)}) as the paper size</li>
+                <li><strong>Orientation:</strong> If the text comes out sideways, switch between portrait and landscape in the print dialog</li>
+                <li><strong>Test First:</strong> Print a single label before printing the whole list</li>
+            `;
+            return;
+        }
         const paperSize = currentRegion === 'US' ? 'US Letter (8.5" × 11")' : 'A4 (210 × 297mm)';
         instructions.innerHTML = `
             <li><strong>Print Scale:</strong> Set to <strong>100%</strong> or "Actual Size" (NOT "Fit to Page")</li>
@@ -326,6 +346,11 @@ function updateReturnTemplateInfo() {
     if (info) {
         // Use the name from the template object, or fall back to the template key
         const templateName = template.name ? template.name.split(' - ')[0] : currentTemplate;
+        if (template.roll) {
+            const copies = getRollCopies();
+            info.textContent = `${templateName} - ${copies} label${copies !== 1 ? 's' : ''} (set Copies in step 2 for more)`;
+            return;
+        }
         info.textContent = `${templateName} - ${labelsPerPage} labels per sheet`;
     }
 }

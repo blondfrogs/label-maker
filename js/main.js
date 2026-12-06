@@ -141,6 +141,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updateUploadEditFormLabels();
     updateFormatExample();
     loadRegionFromStorage();
+    setupLabelPrinterOptions();
     loadAddressesFromStorage();
     loadUploadedAddressesFromStorage();
     loadReturnAddressFromStorage();

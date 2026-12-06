@@ -539,7 +539,7 @@
 
             <!-- Paper Size Selector -->
             <div class="region-selector">
-                <label>Paper Size:</label>
+                <label id="regionLabel">Paper Size:</label>
                 <div class="region-toggle">
                     <button id="regionUS" class="active" data-click="setRegion" data-arg="US">US (Letter)</button>
                     <button id="regionUK" data-click="setRegion" data-arg="UK">UK/EU (A4)</button>
@@ -553,6 +553,26 @@
                 <select id="templateSelect">
                     <!-- Options populated by JavaScript based on region -->
                 </select>
+            </div>
+
+            <!-- Shown only when a label-printer template is chosen -->
+            <div class="roll-options" id="rollOptions">
+                <div class="roll-row" id="rollCustomSize">
+                    <label for="rollWidth">Label size:</label>
+                    <input type="number" id="rollWidth" min="0" step="any" value="4" aria-label="Label width">
+                    <span aria-hidden="true">×</span>
+                    <input type="number" id="rollHeight" min="0" step="any" value="2.25" aria-label="Label height">
+                    <select id="rollUnit" aria-label="Unit">
+                        <option value="in">inches</option>
+                        <option value="mm">mm</option>
+                    </select>
+                    <span class="roll-hint">width × height, as you read the label</span>
+                </div>
+                <div class="roll-row">
+                    <label for="rollCopies">Copies of each label:</label>
+                    <input type="number" id="rollCopies" min="1" max="500" step="1" value="1">
+                </div>
+                <p class="roll-note">Each label is its own page in the PDF. When you print, choose your label as the paper size and print at 100% ("Actual Size").</p>
             </div>
 
             <details class="more-options" id="moreOptions">
@@ -653,6 +673,10 @@
                 <p>For US Letter paper: Avery 8160 and 5160 (30 per sheet), 5161, 5162, 5163, 5164 and 5167 (80 return address labels per sheet). For A4 paper: Avery J8159, J8160, J8161, J8162, J8163, J8165, J8166 and J8167 and the matching L71xx sheets. Any other brand of label sheet with the same layout works too.</p>
             </details>
             <details>
+                <summary>Can I print on a DYMO, Brother or thermal label printer?</summary>
+                <p>Yes. In step 2, choose a template from the "Label printers" group, such as DYMO 30252 or 30857, Brother DK-1201, a 4 × 6 thermal label, or "Custom size" for anything else. The PDF then has one label per page, sized to the label. When you print, pick that label as the paper size and print at 100%.</p>
+            </details>
+            <details>
                 <summary>Why are my labels printing out of line?</summary>
                 <p>Almost always because the printer scaled the page. Print at 100% or "Actual Size", not "Fit to Page", and make sure the paper size matches your sheet (US Letter or A4). To check before using real labels, click "Show a test sheet" in step 3, print it on plain paper and hold it against a label sheet.</p>
             </details>
@@ -708,6 +732,7 @@
     <script src="vendor/xlsx.full.min.js"></script>
     <!-- The app, split by feature. core.js must come first and main.js last. -->
     <script src="js/core.js"></script>
+    <script src="js/label-printers.js"></script>
     <script src="js/parsing.js"></script>
     <script src="js/settings.js"></script>
     <script src="js/return-icons.js"></script>

@@ -82,7 +82,22 @@ function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = g
         startPadding = 0.25;
     }
 
-    const padding = 0.06;
+    // A label-printer label holds one address with room to spare, so use larger
+    // text on the bigger ones (it still shrinks to fit if an address is long).
+    if (template.roll) {
+        if (template.height >= 5) {
+            baseFontSize = 22;
+            minFontSize = 12;
+        } else if (template.height >= 2.9) {
+            baseFontSize = 18;
+            minFontSize = 10;
+        } else if (template.height >= 2) {
+            baseFontSize = 14;
+        }
+    }
+
+    // Label printers cannot print right up to the edge, so keep text further in
+    const padding = template.roll ? 0.12 : 0.06;
 
     // Calculate icon size based on label height (icon is square)
     const iconSize = hasIcon ? Math.min(template.height * 0.6, template.width * 0.2, 0.5) : 0;
@@ -265,10 +280,12 @@ async function generateLabelsPDF(addresses, { drawOps = null, withIcon = false }
     let fontFamily = getSelectedFont();
     let fontNote = '';
 
+    // Sheets use Letter or A4; label printers get a page the size of the label
+    const pageSize = getPageSize();
     const pdf = new jsPDF({
-        orientation: 'portrait',
+        orientation: pageSize.width > pageSize.height ? 'landscape' : 'portrait',
         unit: 'in',
-        format: currentRegion === 'US' ? 'letter' : 'a4',
+        format: template.roll ? [pageSize.width, pageSize.height] : (currentRegion === 'US' ? 'letter' : 'a4'),
         compress: needsUnicodeFont // embedded fonts are large; compress the file
     });
 
@@ -377,7 +394,9 @@ function getSamplePrintList() {
 
     const labelsPerPage = template.cols * template.rows;
     const skipCount = getSkipCount();
-    const list = Array.from({ length: labelsPerPage - skipCount }, (_, index) => samples[index % samples.length]);
+    // A full sheet, or three sample labels for a label printer
+    const count = template.roll ? 3 : labelsPerPage - skipCount;
+    const list = Array.from({ length: count }, (_, index) => samples[index % samples.length]);
     return skipCount > 0 ? [...Array(skipCount).fill(null), ...list] : list;
 }
 
@@ -411,6 +430,12 @@ function getOwnPrintList(source) {
             : addresses;
     }
 
+    // Label printers: one label per page, repeated for the number of copies asked for
+    if (template.roll) {
+        const copies = getRollCopies();
+        return copies > 1 ? list.flatMap(address => Array(copies).fill(address)) : list;
+    }
+
     return skipCount > 0 ? [...Array(skipCount).fill(null), ...list] : list;
 }
 
@@ -440,14 +465,17 @@ async function downloadPdf() {
         const fileKind = isSample ? 'test-sheet' : (source === 'return' ? 'return-labels' : 'labels');
         pdf.save(`${currentTemplate}-${fileKind}.pdf`);
 
+        const pagesText = template.roll ? 'one per page' : `${totalPages} page${totalPages !== 1 ? 's' : ''}`;
         let message = isSample
             ? `✓ Success! Generated a test sheet of ${labelCount} sample label${labelCount !== 1 ? 's' : ''}.`
-            : `✓ Success! Generated ${labelCount} label${labelCount !== 1 ? 's' : ''} (${totalPages} page${totalPages !== 1 ? 's' : ''}).`;
+            : `✓ Success! Generated ${labelCount} label${labelCount !== 1 ? 's' : ''} (${pagesText}).`;
         if (skipCount > 0) {
             message += ` Skipped first ${skipCount} position${skipCount !== 1 ? 's' : ''}.`;
         }
         message += ' PDF download started. Print it at 100% scale ("Actual Size"), not "Fit to Page".';
-        if (isSample) {
+        if (template.roll) {
+            message += ' Choose your label as the paper size in the print dialog.';
+        } else if (isSample) {
             message += ' Print it on plain paper and hold it against a label sheet to check the alignment.';
         }
         showStatus(message + pdf.fontNote, 'success');

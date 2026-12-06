@@ -2332,3 +2332,63 @@ input.field-error {
     line-height: 1.6;
     color: #555;
 }
+
+/* ---------- Label printers (one label per page) ---------- */
+.roll-options {
+    display: none;
+    margin-bottom: 14px;
+    padding: 12px 15px;
+    background: #f0f7ff;
+    border: 1px solid #cfe2ff;
+    border-radius: 8px;
+    font-size: 14px;
+    color: #334;
+}
+
+body.roll-template .roll-options {
+    display: block;
+}
+
+/* Sheet-only options make no sense for a label printer */
+body.roll-template .skip-labels-section,
+body.roll-template .full-sheet-option {
+    display: none !important;
+}
+
+.roll-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.roll-row label {
+    font-weight: 600;
+}
+
+.roll-row input[type="number"] {
+    width: 84px;
+    padding: 7px 8px;
+    font-size: 14px;
+    border: 2px solid #d5dbe6;
+    border-radius: 6px;
+}
+
+.roll-row select {
+    padding: 7px 8px;
+    font-size: 14px;
+    border: 2px solid #d5dbe6;
+    border-radius: 6px;
+    background: white;
+}
+
+.roll-hint {
+    font-size: 12px;
+    color: #789;
+}
+
+.roll-note {
+    font-size: 13px;
+    color: #456;
+}

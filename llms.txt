@@ -11,6 +11,7 @@ Source code (MIT licence): https://github.com/blondfrogs/label-maker
 - Make the same PDF from a Google Sheet that is shared as "Anyone with the link"
 - Make labels from addresses typed in one at a time
 - Make a full sheet of identical return-address labels, optionally with an icon, emoji or the user's own image
+- Make one-label-per-page PDFs for label printers (DYMO LabelWriter, Brother QL, 4 × 6 thermal printers) or any custom label size, with a number of copies of each label
 - Skip a number of label positions so partly used sheets can be finished
 - Show and download a test sheet of sample addresses for any template, to check the layout and print alignment before using real labels
 
@@ -59,6 +60,13 @@ A4 paper (labels per sheet):
 - Avery J8165 / L7165, parcel (8)
 - Avery J8166 / L7166, shipping (6)
 - Avery J8167 / L7167, large shipping (2)
+
+Label printers, one label per page (width × height in inches):
+
+- DYMO 30252 address (3.5 × 1.125), 30321 large address (3.5 × 1.4), 30323 shipping (4 × 2.125), 30857 name badge / shipping (4 × 2.25), 30256 large shipping (4 × 2.3125), 30330 return address (2 × 0.75)
+- Brother DK-1201 (3.54 × 1.14), DK-1208 (3.54 × 1.5), DK-1209 (2.44 × 1.14), DK-1202 (3.94 × 2.44)
+- Thermal 4 × 6, 4 × 3, 4 × 2 and 2.25 × 1.25
+- Custom size, typed in inches or millimetres
 
 ## How to make labels (for a person, or an agent driving a browser)
 

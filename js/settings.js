@@ -4,6 +4,13 @@
 function updateFontFromGlobal() {
     updateGlobalFontPreview();
     updateLabelPreview();
+    saveSettings();
+}
+
+// The text position or text size changed
+function updateTextOptions() {
+    updateLabelPreview();
+    saveSettings();
 }
 
 // Update global font preview text
@@ -36,6 +43,12 @@ function updateGlobalFontPreview() {
 
 templateSelect.addEventListener('change', (e) => {
     currentTemplate = e.target.value;
+    applyTemplateChange();
+    saveSettings();
+});
+
+// Refresh everything that depends on which template is chosen
+function applyTemplateChange() {
     updateManualFullSheetHint();
     updateManualStats();
     updateUploadFullSheetHint();
@@ -45,7 +58,53 @@ templateSelect.addEventListener('change', (e) => {
     updateSkipExample();
     updateTemplateKind();
     updateLabelPreview();
-});
+}
+
+// ---------- Remembering the template, font and text choices between visits ----------
+
+const SETTINGS_STORAGE_KEY = 'labelMakerSettings';
+let settingsLoaded = false;
+
+function saveSettings() {
+    // Nothing is saved until the saved choices have been read, so that start-up
+    // defaults cannot overwrite them
+    if (!settingsLoaded) return;
+    try {
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({
+            template: currentTemplate,
+            font: document.getElementById('globalFontSelect').value,
+            textPosition: document.getElementById('textPosition').value,
+            textSize: document.getElementById('textSize').value
+        }));
+    } catch (e) {
+        console.warn('Could not save settings:', e);
+    }
+}
+
+// Put back the choices from the last visit (call after the paper size has been loaded)
+function loadSettings() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || 'null') || {};
+
+        // Only accept values that are still real choices
+        for (const [id, value] of [['globalFontSelect', saved.font], ['textPosition', saved.textPosition], ['textSize', saved.textSize]]) {
+            const select = document.getElementById(id);
+            if (typeof value === 'string' && Array.from(select.options).some(option => option.value === value)) {
+                select.value = value;
+            }
+        }
+        updateGlobalFontPreview();
+
+        if (typeof saved.template === 'string' && TEMPLATES[saved.template]) {
+            currentTemplate = saved.template;
+            templateSelect.value = currentTemplate;
+        }
+        applyTemplateChange();
+    } catch (e) {
+        console.warn('Could not load settings:', e);
+    }
+    settingsLoaded = true;
+}
 
 // Draw the little picture that explains Skip Labels: the top of the chosen
 // sheet with the skipped positions marked as used and the rest numbered in
@@ -180,6 +239,7 @@ function setRegion(region) {
     updateSkipLabelsMax();
     updateSkipExample();
     updateTemplateKind();
+    saveSettings();
 }
 
 // Update template dropdown based on current region

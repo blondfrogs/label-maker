@@ -62,12 +62,24 @@ const ROLL_TEMPLATES = {
 // as visible margin. (Top and bottom use a smaller gap; text is centred there.)
 const LABEL_SIDE_PADDING = 0.125;
 
-// Where the address sits across the label: 'center' puts the whole address in
-// the middle (its lines still line up on the left), 'left' starts it at the
-// left edge. Centred leaves the most room for a printer that drifts sideways.
+// Where the address sits across the label:
+//   'center'       the whole address in the middle, its lines lined up on the left
+//   'center-lines' every line centred on its own
+//   'left'         starting at the left edge
+// Centred leaves the most room for a printer that drifts sideways.
 function getTextPosition() {
     const select = document.getElementById('textPosition');
-    return select && select.value === 'left' ? 'left' : 'center';
+    const value = select ? select.value : 'center';
+    return value === 'left' || value === 'center-lines' ? value : 'center';
+}
+
+// How much bigger or smaller than normal the text starts out. It is still
+// shrunk when an address would not fit the label otherwise.
+const TEXT_SIZE_FACTORS = { smaller: 0.85, normal: 1, larger: 1.2 };
+
+function getTextSizeFactor() {
+    const select = document.getElementById('textSize');
+    return TEXT_SIZE_FACTORS[select ? select.value : 'normal'] || 1;
 }
 
 // Combined templates object (will be updated based on region)

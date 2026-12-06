@@ -62,7 +62,9 @@ function updateAddressesList() {
     }
 
     // Render addresses like file upload preview
-    list.innerHTML = manualAddresses.map((addr, index) => addressItemHtml(addr, index, 'manual-item', 'Manual')).join('');
+    const duplicates = findDuplicates(manualAddresses);
+    list.innerHTML = manualAddresses.map((addr, index) => addressItemHtml(addr, index, 'manual-item', 'Manual', duplicates.get(index))).join('');
+    showDuplicateCount('manualDuplicates', duplicates, 'manual');
     showIncompleteCount('manualWarnings', manualAddresses);
 }
 

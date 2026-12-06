@@ -96,6 +96,9 @@ function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = g
         }
     }
 
+    // The Text size choice scales the starting size (to the nearest half point)
+    baseFontSize = Math.max(minFontSize, Math.round(baseFontSize * getTextSizeFactor() * 2) / 2);
+
     // Gap above and below the text (label printers cannot print right up to the edge)
     const padding = template.roll ? 0.12 : 0.06;
     // Gap at the left and right edges
@@ -236,7 +239,8 @@ function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = g
     // Centre the address across the label as one block: every line starts at
     // the same place, and the longest line has equal space on both sides.
     // (With an icon, the text stays beside the icon.)
-    if (!hasIcon && getTextPosition() === 'center' && drawLines.length > 0) {
+    const textPosition = hasIcon ? 'left' : getTextPosition();
+    if (textPosition === 'center' && drawLines.length > 0) {
         const blockWidth = Math.max(...drawLines.map(line => line.width));
         textStartX = x + Math.max(sidePadding, (template.width - blockWidth) / 2);
     }
@@ -245,7 +249,11 @@ function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = g
         if (currentY > y + template.height - padding) break;
         pdf.setFont(fontFamily, line.isBold ? "bold" : "normal");
         pdf.setFontSize(line.isBold ? fontSize + 1 : fontSize);
-        pdf.text(line.text, textStartX, currentY);
+        // 'center-lines' centres each line on its own
+        const lineX = textPosition === 'center-lines'
+            ? x + Math.max(sidePadding, (template.width - line.width) / 2)
+            : textStartX;
+        pdf.text(line.text, lineX, currentY);
         currentY += lineSpacing;
     }
 }

@@ -51,6 +51,7 @@ const CLICK_ACTIONS = {
     downloadPdf: () => downloadPdf(),
     showSampleSheet: () => setSampleSheet(true),
     hideSampleSheet: () => setSampleSheet(false),
+    removeDuplicates: arg => removeDuplicates(arg),
     previewPrevPage: () => changeSheetPreviewPage(-1),
     previewNextPage: () => changeSheetPreviewPage(1),
     clearReturnForm: () => clearReturnForm(),
@@ -60,7 +61,7 @@ const CLICK_ACTIONS = {
 
 const CHANGE_ACTIONS = {
     updateFontFromGlobal: () => updateFontFromGlobal(),
-    updateTextPosition: () => updateLabelPreview(),
+    updateTextOptions: () => updateTextOptions(),
     updateUploadPreviewStats: () => updateUploadPreviewStats(),
     updateManualStats: () => updateManualStats(),
     setIconColor: value => setIconColor(value),
@@ -143,6 +144,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updateFormatExample();
     loadRegionFromStorage();
     setupLabelPrinterOptions();
+    loadSettings();
     loadAddressesFromStorage();
     loadUploadedAddressesFromStorage();
     loadReturnAddressFromStorage();

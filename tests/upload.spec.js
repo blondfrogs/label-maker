@@ -34,11 +34,18 @@ test('edit, delete, export and PDF from an uploaded list', async ({ page }) => {
     await items(page).nth(0).locator('.btn-delete').click();
     await expect(items(page)).toHaveCount(1);
 
-    const pdf = await download(page, '[data-click="generateFromPreview"]');
+    const pdf = await download(page, '#downloadButton');
     expect(pdf.name).toMatch(/labels\.pdf$/);
     expect(pdf.data.subarray(0, 5).toString()).toBe('%PDF-');
     await expect(page.locator('#status')).toBeVisible();
     await expect(page.locator('#status')).toContainText('Success');
+    await expect(page.locator('#status')).toContainText('100% scale');
+
+    // The list is kept, so the font or template can be changed and the PDF made again
+    await expect(items(page)).toHaveCount(1);
+    await page.selectOption('#templateSelect', '5163');
+    const again = await download(page, '#downloadButton');
+    expect(again.name).toBe('5163-labels.pdf');
 });
 
 test('text from an uploaded file is never treated as HTML', async ({ page }) => {
@@ -100,6 +107,6 @@ test('manual entry adds an address and makes a PDF', async ({ page }) => {
     }
     await page.click('#manualFormButton');
     await expect(page.locator('#manualAddressesList .preview-item')).toHaveCount(1);
-    const pdf = await download(page, '[data-click="generateFromManual"]');
+    const pdf = await download(page, '#downloadButton');
     expect(pdf.data.subarray(0, 5).toString()).toBe('%PDF-');
 });

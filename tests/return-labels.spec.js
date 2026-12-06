@@ -34,7 +34,7 @@ test('preset icon and colour appear in the preview and the PDF', async ({ page }
     await expect(page.locator('#iconColor')).toHaveValue('#c41e3a');
 
     const plain = await page.evaluate(async () => { selectedIcon = 'none'; const size = (await generateLabelsPDF([getReturnAddressFromForm()])).output('arraybuffer').byteLength; selectedIcon = 'heart'; return size; });
-    const pdf = await download(page, '[data-click="generateReturnLabels"]');
+    const pdf = await download(page, '#downloadButton');
     expect(pdf.name).toMatch(/return-labels\.pdf$/);
     expect(pdf.data.length).toBeGreaterThan(plain);
 });
@@ -64,19 +64,15 @@ test('uploading a PNG keeps its proportions', async ({ page }) => {
     // A 2:1 image is centred with transparent bands above and below
     expect((await iconPixel(page, 0.5, 0.5)).rgba).toEqual([255, 0, 0, 255]);
     expect((await iconPixel(page, 0.5, 0.1)).rgba[3]).toBe(0);
-    const pdf = await download(page, '[data-click="generateReturnLabels"]');
+    const pdf = await download(page, '#downloadButton');
     expect(pdf.data.subarray(0, 5).toString()).toBe('%PDF-');
 });
 
 test('a file that is not an image is refused', async ({ page }) => {
     await openIconOptionsOnReturnTab(page);
-    let message = '';
-    page.once('dialog', dialog => {
-        message = dialog.message();
-        dialog.accept();
-    });
     await page.setInputFiles('#customIconInput', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
-    await expect.poll(() => message).toContain('SVG, PNG or JPG');
+    await expect(page.locator('#status')).toHaveClass(/error/);
+    await expect(page.locator('#status')).toContainText('SVG, PNG or JPG');
     await expect(page.locator('#previewIcon')).toBeHidden();
 });
 
@@ -94,7 +90,7 @@ test('the emoji picker loads from this site and selects an emoji', async ({ page
     await expect(page.locator('#previewIconContent')).not.toBeEmpty();
     await expect(page.locator('#emojiPickerToggle')).toHaveAttribute('aria-expanded', 'false');
     expect(await page.evaluate(() => selectedIcon)).toBe('emoji');
-    const pdf = await download(page, '[data-click="generateReturnLabels"]');
+    const pdf = await download(page, '#downloadButton');
     expect(pdf.data.subarray(0, 5).toString()).toBe('%PDF-');
 });
 
@@ -112,7 +108,7 @@ function pdfFontNames(data) {
 
 test('plain addresses use the built-in PDF font', async ({ page }) => {
     await fillReturnAddress(page, { Last: 'Müller', Address1: '9 Rue de l\'Église' });
-    const pdf = await download(page, '[data-click="generateReturnLabels"]');
+    const pdf = await download(page, '#downloadButton');
     expect([...pdfFontNames(pdf.data)].some(name => name.startsWith('DejaVu'))).toBe(false);
     await expect(page.locator('#status')).not.toContainText('Note:');
 });
@@ -120,8 +116,9 @@ test('plain addresses use the built-in PDF font', async ({ page }) => {
 for (const [font, expected] of [['helvetica', 'DejaVuSans'], ['times', 'DejaVuSerif'], ['courier', 'DejaVuSansMono']]) {
     test(`addresses beyond Western European text embed a Unicode font (${font})`, async ({ page }) => {
         await fillReturnAddress(page, { First: 'Łukasz', Last: 'Żółć', Address1: 'ul. Świętokrzyska 5', City: 'Αθήνα Москва' });
-        await page.selectOption('#fontSelect', font);
-        const pdf = await download(page, '[data-click="generateReturnLabels"]');
+        await page.click('#moreOptions > summary');
+        await page.selectOption('#globalFontSelect', font);
+        const pdf = await download(page, '#downloadButton');
         expect([...pdfFontNames(pdf.data)]).toContain(expected);
         expect(await page.evaluate(() => Object.keys(window.LABEL_MAKER_FONTS).sort())).toEqual([expected + '-Bold.ttf', expected + '.ttf']);
         await expect(page.locator('#status')).toContainText('Success');
@@ -131,7 +128,7 @@ for (const [font, expected] of [['helvetica', 'DejaVuSans'], ['times', 'DejaVuSe
 
 test('characters the font cannot print are reported', async ({ page }) => {
     await fillReturnAddress(page, { Last: '田中', City: 'Łódź' });
-    await download(page, '[data-click="generateReturnLabels"]');
+    await download(page, '#downloadButton');
     await expect(page.locator('#status')).toContainText('not available in the PDF font');
     await expect(page.locator('#status')).toContainText('田');
 });

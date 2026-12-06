@@ -62,10 +62,10 @@ A4 paper (labels per sheet):
 ## How to make labels (for a person, or an agent driving a browser)
 
 1. Open https://blondfrogs.github.io/label-maker/
-2. Choose the paper size (US Letter or UK/EU A4) and the label template
-3. On the "Upload File" tab, choose a file, or paste a Google Sheets link and press "Load". Or use the "Manual Entry" or "Return Address" tabs
-4. Check the addresses in the review list; each can be edited or deleted
-5. Press "Generate PDF". The PDF downloads to the device
+2. Step 1, "Add your addresses": on the "Upload File" tab, choose a file, or paste a Google Sheets link and press "Load". Or use the "Manual Entry" or "Return Address" tabs
+3. Check the addresses in the review list; each can be edited or deleted, incomplete ones are flagged, and "How your columns were read" lets a wrongly matched column be corrected
+4. Step 2, "Choose your labels": choose the paper size (US Letter or UK/EU A4) and the label template. "More options" holds the font and Skip Labels (leave the first few positions of a partly used sheet blank)
+5. Step 3, "Check and download": look at the sheet preview, then press "Download PDF". The PDF downloads to the device
 6. Print at 100% scale ("Actual Size", not "Fit to Page") on the matching paper size, and test on plain paper first
 
 ## Privacy

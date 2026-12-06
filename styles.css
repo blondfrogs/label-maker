@@ -2290,3 +2290,45 @@ input.field-error {
     color: #664d03;
     font-weight: 600;
 }
+
+/* ---------- Questions and answers ---------- */
+.faq {
+    margin-top: 30px;
+}
+
+.faq h2 {
+    font-size: 19px;
+    color: #333;
+    margin-bottom: 8px;
+}
+
+.faq-intro {
+    font-size: 14px;
+    color: #666;
+    line-height: 1.5;
+    margin-bottom: 10px;
+}
+
+.faq details {
+    border-top: 1px solid #e6e8ee;
+}
+
+.faq summary {
+    cursor: pointer;
+    padding: 12px 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: #4a5568;
+}
+
+.faq summary:focus-visible {
+    outline: 3px solid #667eea;
+    outline-offset: 2px;
+}
+
+.faq details p {
+    padding: 0 0 14px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #555;
+}

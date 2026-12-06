@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Free Label Maker for Addresses</title>
+    <title>Free Address Label Maker – Avery 5160/8160 from Excel or CSV</title>
     <meta name="description" content="Free online address label maker. Turn a CSV, Excel file or Google Sheet into a print-ready PDF for Avery 8160, 5160 and other label sheets. Runs in your browser - no sign-up, nothing uploaded.">
     <link rel="canonical" href="https://blondfrogs.github.io/label-maker/">
     <meta property="og:type" content="website">
@@ -46,7 +46,9 @@
     <!-- Only files from this site may load or run. The one exception is downloading a Google Sheet when the user pastes its link. -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; base-uri 'none'; form-action 'none'; object-src 'none'">
     <meta name="referrer" content="no-referrer">
-    <link rel="icon" href="data:,">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -629,6 +631,44 @@
                 <li><strong>No Margins Override:</strong> Use the PDF's built-in margins</li>
             </ul>
         </div>
+
+        <!-- Questions and answers: collapsed to keep the page short, but in the page for search engines -->
+        <section class="faq" aria-labelledby="faqTitle">
+            <h2 id="faqTitle">Questions and answers</h2>
+            <p class="faq-intro">
+                This free address label maker turns a list of addresses into a PDF laid out for Avery and compatible label sheets.
+                It runs in your browser, so nothing is uploaded and there is nothing to install or sign up for.
+            </p>
+
+            <details>
+                <summary>How do I print address labels from Excel or a CSV file?</summary>
+                <p>Put one address per row with a heading row at the top, for example First Name, Last Name, Address 1, City, State and Zip. Upload the .xlsx, .xls, .csv or .tsv file in step 1, choose your label sheet in step 2, check the preview in step 3 and download the PDF. Columns are matched by their headings, so they can be in any order.</p>
+            </details>
+            <details>
+                <summary>Can I make labels from Google Sheets?</summary>
+                <p>Yes. In Google Sheets click Share, set General access to "Anyone with the link", copy the link and paste it into the Google Sheet box in step 1. Private sheets cannot be read; download those as Excel or CSV and upload the file instead.</p>
+            </details>
+            <details>
+                <summary>Which label sheets are supported?</summary>
+                <p>For US Letter paper: Avery 8160 and 5160 (30 per sheet), 5161, 5162, 5163, 5164 and 5167 (80 return address labels per sheet). For A4 paper: Avery J8159, J8160, J8161, J8162, J8163, J8165, J8166 and J8167 and the matching L71xx sheets. Any other brand of label sheet with the same layout works too.</p>
+            </details>
+            <details>
+                <summary>Why are my labels printing out of line?</summary>
+                <p>Almost always because the printer scaled the page. Print at 100% or "Actual Size", not "Fit to Page", and make sure the paper size matches your sheet (US Letter or A4). To check before using real labels, click "Show a test sheet" in step 3, print it on plain paper and hold it against a label sheet.</p>
+            </details>
+            <details>
+                <summary>Can I use up a sheet that is already partly used?</summary>
+                <p>Yes. Under "More options" in step 2, set Skip Labels to the number of positions already used. Those positions are left blank and printing starts at the next one; a small picture shows which ones will be skipped.</p>
+            </details>
+            <details>
+                <summary>Can I make return address labels?</summary>
+                <p>Yes. The Return Address tab fills a whole sheet with one address, and you can add an icon, an emoji or your own image beside it.</p>
+            </details>
+            <details>
+                <summary>Is it really free, and what happens to my addresses?</summary>
+                <p>It is free and open source, with no account and no limits. Your addresses are processed in your browser and are never sent to a server. They are remembered in your browser so they are there next time, and "Forget saved addresses" at the bottom of the page removes them.</p>
+            </details>
+        </section>
 
         <!-- Footer -->
         <div class="footer">

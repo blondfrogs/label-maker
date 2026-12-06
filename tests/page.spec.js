@@ -28,6 +28,20 @@ test('the page describes itself to search engines and AI assistants', async ({ p
     expect(data['@type']).toBe('WebApplication');
     expect(data.description).toBe(description);
 
+    // Search basics: a title that fits in a search result, icons, a sitemap, and real text
+    const title = await page.title();
+    expect(title).toContain('Address Label Maker');
+    expect(title.length).toBeLessThanOrEqual(60);
+    for (const [selector, type] of [['link[rel="icon"][type="image/svg+xml"]', 'image/svg+xml'], ['link[rel="icon"][type="image/png"]', 'image/png'], ['link[rel="apple-touch-icon"]', 'image/png']]) {
+        const icon = await page.request.get(new URL(await page.getAttribute(selector, 'href'), page.url()).toString());
+        expect(icon.headers()['content-type'], selector).toBe(type);
+    }
+    const sitemap = await (await page.request.get(new URL('sitemap.xml', page.url()).toString())).text();
+    expect(sitemap).toContain(`<loc>${await page.getAttribute('link[rel="canonical"]', 'href')}</loc>`);
+    expect(await page.locator('.faq details').count()).toBeGreaterThanOrEqual(6);
+    await page.click('.faq details:nth-of-type(3) summary');
+    await expect(page.locator('.faq details:nth-of-type(3) p')).toContainText('Avery 8160 and 5160');
+
     // The share image is a 1200 x 630 PNG in this repository, referenced by its public address
     const image = await page.getAttribute('meta[property="og:image"]', 'content');
     expect(image).toBe('https://blondfrogs.github.io/label-maker/og-image.png');

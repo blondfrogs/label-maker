@@ -2261,3 +2261,32 @@ input.field-error {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* Test sheet (sample addresses) */
+.sheet-preview-empty .btn {
+    margin-top: 12px;
+}
+
+.sheet-preview-empty-hint {
+    max-width: 440px;
+    margin: 10px auto 0;
+    font-size: 12px;
+    color: #999;
+}
+
+.sheet-preview-sample {
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    background: #fff3cd;
+    border: 1px solid #ffe69c;
+    border-radius: 6px;
+    font-size: 13px;
+    color: #664d03;
+    text-align: left;
+}
+
+.sheet-preview-sample .link-button {
+    margin-left: 6px;
+    color: #664d03;
+    font-weight: 600;
+}

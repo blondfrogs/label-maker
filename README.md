@@ -44,7 +44,7 @@ Choose the paper size and label template. "More options" holds the font and Skip
 
 ### 3. Check and download
 
-A preview shows each page exactly as the PDF lays it out, and updates as you change anything above. Click **Download PDF**, then print at 100% scale. Your list stays in place, so you can change the template or font and download again.
+A preview shows each page exactly as the PDF lays it out, and updates as you change anything above. Before you have added any addresses, **Show a test sheet** fills the chosen template with sample addresses, so you can see the layout or print it on plain paper to check the alignment. Click **Download PDF**, then print at 100% scale. Your list stays in place, so you can change the template or font and download again.
 
 ## File Format
 

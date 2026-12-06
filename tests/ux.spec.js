@@ -1,4 +1,4 @@
-const { test, expect, csvFile, fillReturnAddress } = require('./helpers');
+const { test, expect, csvFile, fillReturnAddress, download } = require('./helpers');
 
 const CSV = 'Fullname,Address,City,State,Zip\nJohn Smith,123 Main St,New York,NY,10001\nJane Doe,456 Oak Ave,Boston,MA,02101\n';
 const items = page => page.locator('#previewList .preview-item');
@@ -165,4 +165,39 @@ test('the status message stays inside the window wherever you are on the page', 
         await page.evaluate(y => window.scrollTo(0, y), scrollTo);
         await expect(page.locator('#status')).toBeInViewport({ ratio: 1 });
     }
+});
+
+test('a test sheet of sample addresses can be previewed and downloaded before adding any', async ({ page }) => {
+    await expect(page.locator('#downloadButton')).toBeDisabled();
+    await page.click('#showSampleSheet');
+    await expect(page.locator('#sheetPreviewSummary')).toHaveText(/^Test sheet · 30 sample labels · Avery 8160/);
+    await expect(page.locator('#sheetPreviewSample')).toBeVisible();
+    await expect(page.locator('#downloadButton')).toHaveText('Download test sheet');
+    expect((await canvasInfo(page, 0, 0)).dark).toBeGreaterThan(2000); // every label has text
+
+    // It follows the template and paper size
+    await page.selectOption('#templateSelect', '5163');
+    await expect(page.locator('#sheetPreviewSummary')).toContainText('10 sample labels');
+    await page.click('#regionUK');
+    await expect(page.locator('#sheetPreviewSummary')).toContainText('21 sample labels');
+    expect(await page.evaluate(() => getPrintList('upload')[0].city)).toBe('London');
+
+    const pdf = await download(page, '#downloadButton');
+    expect(pdf.name).toBe('J8160-test-sheet.pdf');
+    await expect(page.locator('#status')).toContainText('test sheet of 21 sample labels');
+    await expect(page.locator('#status')).toContainText('plain paper');
+    expect(await page.evaluate(() => localStorage.getItem('labelMakerReturnAddress'))).toBeNull();
+
+    // Real addresses take over as soon as there are some
+    await page.setInputFiles('#fileInput', csvFile(CSV));
+    await expect(page.locator('#sheetPreviewSummary')).toContainText('2 labels on 1 page');
+    await expect(page.locator('#sheetPreviewSample')).toBeHidden();
+    await expect(page.locator('#downloadButton')).toHaveText('Download PDF');
+
+    // ...and it can be switched off again
+    await page.click('#tab-manual');
+    await expect(page.locator('#sheetPreviewSample')).toBeVisible();
+    await page.click('[data-click="hideSampleSheet"]');
+    await expect(page.locator('#sheetPreviewEmpty')).toBeVisible();
+    await expect(page.locator('#downloadButton')).toBeDisabled();
 });

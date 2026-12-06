@@ -1,0 +1,105 @@
+const { test, expect, download, csvFile } = require('./helpers');
+
+const CSV = 'Fullname,Address,City,State,Zip\nJohn Smith,123 Main St,New York,NY,10001\nJane Doe,456 Oak Ave,Boston,MA,02101\n';
+const items = page => page.locator('#previewList .preview-item');
+
+test('clicking the drop zone opens the file chooser and loads a CSV', async ({ page }) => {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#dropZone')]);
+    await chooser.setFiles(csvFile(CSV));
+    await expect(items(page)).toHaveCount(2);
+    await expect(page.locator('#status')).toContainText('Found 2 addresses');
+});
+
+test('the drop zone works from the keyboard', async ({ page }) => {
+    const chooser = page.waitForEvent('filechooser');
+    await page.focus('#dropZone');
+    await page.keyboard.press('Enter');
+    expect(await chooser).toBeTruthy();
+});
+
+test('edit, delete, export and PDF from an uploaded list', async ({ page }) => {
+    await page.setInputFiles('#fileInput', csvFile(CSV));
+    await expect(items(page)).toHaveCount(2);
+
+    await items(page).nth(1).locator('.btn-edit').click();
+    await expect(page.locator('#uploadEditFirst')).toHaveValue('Jane');
+    await page.fill('#uploadEditFirst', 'Janet');
+    await page.click('#uploadFormButton');
+    await expect(items(page).nth(1)).toContainText('Janet Doe');
+
+    const csv = await download(page, '[data-click="exportUploadedAddressesCSV"]');
+    expect(csv.data.toString()).toContain('Janet,Doe');
+
+    page.once('dialog', dialog => dialog.accept());
+    await items(page).nth(0).locator('.btn-delete').click();
+    await expect(items(page)).toHaveCount(1);
+
+    const pdf = await download(page, '[data-click="generateFromPreview"]');
+    expect(pdf.name).toMatch(/labels\.pdf$/);
+    expect(pdf.data.subarray(0, 5).toString()).toBe('%PDF-');
+    await expect(page.locator('#status')).toBeVisible();
+    await expect(page.locator('#status')).toContainText('Success');
+});
+
+test('text from an uploaded file is never treated as HTML', async ({ page }) => {
+    await page.setInputFiles('#fileInput', csvFile(
+        'Fullname,Address,City,State,Zip\n"<img src=x onerror=window.__xss=1>","<img src=x onerror=window.__xss=2> Main St",Provo,UT,84601\n'));
+    await expect(items(page)).toHaveCount(1);
+    await expect(page.locator('#previewList img')).toHaveCount(0);
+    await expect(items(page)).toContainText('<img src=x onerror=window.__xss=2> Main St');
+    expect(await page.evaluate(() => window.__xss)).toBeUndefined();
+});
+
+test('the example Excel file uploads the same as the example CSV', async ({ page }) => {
+    const csv = await download(page, '[data-click="downloadExampleCSV"]');
+    const xlsx = await download(page, '[data-click="downloadExampleExcel"]');
+    expect(xlsx.data.subarray(0, 2).toString()).toBe('PK');
+
+    await page.setInputFiles('#fileInput', { name: csv.name, mimeType: 'text/csv', buffer: csv.data });
+    await expect(items(page)).toHaveCount(10);
+    const fromCsv = await page.evaluate(() => JSON.stringify(previewAddresses));
+
+    await page.setInputFiles('#fileInput', { name: xlsx.name, mimeType: 'application/octet-stream', buffer: xlsx.data });
+    await expect(page.locator('#status')).toContainText('Found 10 addresses');
+    expect(await page.evaluate(() => JSON.stringify(previewAddresses))).toBe(fromCsv);
+});
+
+test('Excel workbooks: first sheet only, numeric ZIPs padded, blank rows skipped', async ({ page }) => {
+    const workbooks = await page.evaluate(() => {
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+            ['Fullname', 'Address', 'City', 'State', 'Zip'],
+            ['Jane Doe', '456 Oak Ave', 'Boston', 'MA', 2101],
+            [],
+            ['Bo Li', '7 Elm\nApt 2', 'Holtsville', 'NY', 501]
+        ]), 'Addresses');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['ignore', 'this', 'sheet'], ['a', 'b', 'c']]), 'Other');
+        const bytes = type => Array.from(new Uint8Array(XLSX.write(wb, { type: 'array', bookType: type })));
+        return { xlsx: bytes('xlsx'), xls: bytes('biff8') };
+    });
+
+    for (const [name, bytes] of [['book.xlsx', workbooks.xlsx], ['book.xls', workbooks.xls], ['no-extension', workbooks.xlsx]]) {
+        await page.setInputFiles('#fileInput', { name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
+        await expect(items(page), name).toHaveCount(2);
+        await expect(items(page).nth(0), name).toContainText('Boston, MA 02101');
+        await expect(items(page).nth(1), name).toContainText('7 Elm Apt 2');
+        await expect(items(page).nth(1), name).toContainText('Holtsville, NY 00501');
+        await page.click('[data-click="cancelPreview"]');
+    }
+});
+
+test('a file that is not really a spreadsheet gives a clear message', async ({ page }) => {
+    await page.setInputFiles('#fileInput', { name: 'bad.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('not a spreadsheet') });
+    await expect(page.locator('#status')).toHaveClass(/error/);
+});
+
+test('manual entry adds an address and makes a PDF', async ({ page }) => {
+    await page.click('#tab-manual');
+    for (const [key, value] of Object.entries({ First: 'Ann', Last: 'Lee', Address1: '1 Elm St', City: 'Provo', State: 'UT', PostalCode: '84601' })) {
+        await page.fill('#manual' + key, value);
+    }
+    await page.click('#manualFormButton');
+    await expect(page.locator('#manualAddressesList .preview-item')).toHaveCount(1);
+    const pdf = await download(page, '[data-click="generateFromManual"]');
+    expect(pdf.data.subarray(0, 5).toString()).toBe('%PDF-');
+});

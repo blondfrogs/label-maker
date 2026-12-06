@@ -1,0 +1,90 @@
+const { test, expect, csvFile } = require('./helpers');
+
+test('libraries are loaded from this site', async ({ page }) => {
+    const versions = await page.evaluate(() => [window.jspdf.jsPDF.version, window.XLSX.version]);
+    expect(versions).toEqual(['4.2.1', '0.20.3']);
+    await page.waitForFunction(() => !!customElements.get('emoji-picker'));
+    // The shared fixture fails this test if anything was requested from another server.
+});
+
+test('the content security policy blocks injected inline script', async ({ page }) => {
+    const ran = await page.evaluate(async () => {
+        const holder = document.createElement('div');
+        holder.innerHTML = '<img src="data:," onerror="window.__inline = 1">';
+        document.body.appendChild(holder);
+        await new Promise(resolve => setTimeout(resolve, 300));
+        return window.__inline;
+    });
+    expect(ran).toBeUndefined();
+});
+
+test('the footer shows the current year', async ({ page }) => {
+    await expect(page.locator('#copyrightYear')).toHaveText(String(new Date().getFullYear()));
+});
+
+test('tabs work with the arrow keys and expose their state', async ({ page }) => {
+    await page.focus('#tab-upload');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('#tab-manual')).toBeFocused();
+    await expect(page.locator('#tab-manual')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#tab-upload')).toHaveAttribute('aria-selected', 'false');
+    await expect(page.locator('#manualSection')).toBeVisible();
+    await expect(page.locator('#uploadSection')).toBeHidden();
+    await page.keyboard.press('End');
+    await expect(page.locator('#returnSection')).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('#uploadSection')).toBeVisible();
+});
+
+test('icon options open from the keyboard', async ({ page }) => {
+    await page.click('#tab-return');
+    await page.focus('.icon-options-header');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#iconOptionsContent')).toBeVisible();
+    await expect(page.locator('.icon-options-header')).toHaveAttribute('aria-expanded', 'true');
+    await page.focus('.icon-option[data-icon="star"]');
+    await page.keyboard.press(' ');
+    await expect(page.locator('.icon-option[data-icon="star"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#previewIcon')).toBeVisible();
+});
+
+test('a status message does not follow you to another tab', async ({ page }) => {
+    await page.setInputFiles('#fileInput', csvFile('Fullname,Address,City,State,Zip\nJane Doe,456 Oak Ave,Boston,MA,02101\n'));
+    await expect(page.locator('#status')).toBeVisible();
+    await page.click('#tab-upload'); // clicking the current tab changes nothing
+    await expect(page.locator('#status')).toBeVisible();
+    await page.click('#tab-return');
+    await expect(page.locator('#status')).toBeHidden();
+});
+
+test('saved addresses come back after a reload and can be forgotten', async ({ page }) => {
+    await page.setInputFiles('#fileInput', csvFile('Fullname,Address,City,State,Zip\nJane Doe,456 Oak Ave,Boston,MA,02101\n'));
+    await page.click('#tab-manual');
+    for (const [key, value] of Object.entries({ First: 'Ann', Last: 'Lee', Address1: '1 Elm St', City: 'Provo', State: 'UT', PostalCode: '84601' })) {
+        await page.fill('#manual' + key, value);
+    }
+    await page.click('#manualFormButton');
+    await page.click('#tab-return');
+    await page.fill('#returnLast', 'Smith Family');
+    await page.fill('#returnAddress1', '9 Oak Rd');
+    await page.fill('#returnCity', 'Ogden');
+    await page.fill('#returnState', 'UT');
+    await page.fill('#returnPostalCode', '84401');
+    await page.click('[data-click="generateReturnLabels"]');
+
+    await page.reload();
+    await expect(page.locator('#previewList .preview-item')).toHaveCount(1);
+    await expect(page.locator('#returnLast')).toHaveValue('Smith Family');
+
+    page.once('dialog', dialog => dialog.accept());
+    await page.click('[data-click="forgetSavedData"]');
+    await expect(page.locator('#status')).toContainText('removed from this browser');
+    await expect(page.locator('#previewList .preview-item')).toHaveCount(0);
+    await expect(page.locator('#returnLast')).toHaveValue('');
+    expect(await page.evaluate(() => Object.keys(localStorage).filter(key => /Address/.test(key)))).toEqual([]);
+
+    await page.reload();
+    await expect(page.locator('#previewList .preview-item')).toHaveCount(0);
+    await page.click('#tab-manual');
+    await expect(page.locator('#manualAddressesList .preview-item')).toHaveCount(0);
+});

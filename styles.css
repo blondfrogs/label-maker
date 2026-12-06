@@ -1817,3 +1817,56 @@ emoji-picker {
         width: 100%;
     }
 }
+
+/* Keep the latest status message in view while the page is scrolled above it */
+.status {
+    position: sticky;
+    bottom: 12px;
+    z-index: 20;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+/* Keyboard focus for controls that are not native buttons */
+.drop-zone:focus-visible,
+.tab-button:focus-visible,
+.icon-option:focus-visible,
+.icon-options-header:focus-visible,
+.emoji-picker-toggle:focus-visible,
+.color-preset:focus-visible,
+.link-button:focus-visible {
+    outline: 3px solid #667eea;
+    outline-offset: 2px;
+}
+
+/* Emoji text box shown when the picker cannot load (page opened straight from disk) */
+.emoji-text-fallback {
+    padding: 12px;
+    font-size: 13px;
+    color: #555;
+}
+
+.emoji-text-fallback input {
+    margin-left: 8px;
+    width: 90px;
+    padding: 6px 8px;
+    font-size: 20px;
+    border: 2px solid #e0e0e0;
+    border-radius: 6px;
+}
+
+/* Footer: saved-address notice */
+.footer-saved-data {
+    margin-top: 10px;
+    font-size: 11px;
+    color: #999;
+}
+
+.link-button {
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    color: #667eea;
+    text-decoration: underline;
+    cursor: pointer;
+}

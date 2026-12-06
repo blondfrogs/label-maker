@@ -4,12 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Free Label Maker for Addresses</title>
-    <!-- Only this page's own files and the exact pinned library versions below may load or run. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/jspdf/4.2.1/ https://cdn.sheetjs.com/xlsx-0.20.3/ https://cdn.jsdelivr.net/npm/emoji-picker-element@1.30.0/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src https://cdn.jsdelivr.net/npm/emoji-picker-element-data@1.9.0/; base-uri 'none'; form-action 'none'; object-src 'none'">
+    <!-- Only files from this site may load or run; nothing is fetched from other servers. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
     <meta name="referrer" content="no-referrer">
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="styles.css">
-    <script type="module" src="https://cdn.jsdelivr.net/npm/emoji-picker-element@1.30.0/index.js" integrity="sha384-K6agUzbeMc1GXMXkIluupxooxm0lI/miwK1KgDxZqBS19dXN9xTv3eEg8qOjpQ2q" crossorigin="anonymous"></script>
 </head>
 <body>
     <div class="container">
@@ -56,16 +55,16 @@
         </div>
 
         <!-- Input Method Tabs -->
-        <div class="input-tabs">
-            <button class="tab-button active" data-click="switchTab" data-arg="upload">Upload File</button>
-            <button class="tab-button" data-click="switchTab" data-arg="manual">Manual Entry</button>
-            <button class="tab-button" data-click="switchTab" data-arg="return">Return Address</button>
+        <div class="input-tabs" role="tablist" aria-label="How to enter addresses">
+            <button class="tab-button active" id="tab-upload" role="tab" aria-selected="true" aria-controls="uploadSection" tabindex="0" data-click="switchTab" data-arg="upload">Upload File</button>
+            <button class="tab-button" id="tab-manual" role="tab" aria-selected="false" aria-controls="manualSection" tabindex="-1" data-click="switchTab" data-arg="manual">Manual Entry</button>
+            <button class="tab-button" id="tab-return" role="tab" aria-selected="false" aria-controls="returnSection" tabindex="-1" data-click="switchTab" data-arg="return">Return Address</button>
         </div>
 
         <!-- Upload Section -->
-        <div id="uploadSection" class="input-section active">
-            <div class="drop-zone" id="dropZone">
-                <div class="drop-zone-icon">📄</div>
+        <div id="uploadSection" class="input-section active" role="tabpanel" aria-labelledby="tab-upload">
+            <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="Choose a CSV, TSV or Excel file to upload">
+                <div class="drop-zone-icon" aria-hidden="true">📄</div>
                 <div class="drop-zone-text">Drag & drop your CSV, TSV or Excel file here</div>
                 <div class="drop-zone-hint">or click to browse</div>
             </div>
@@ -186,7 +185,7 @@
         </div>
 
         <!-- Manual Entry Section -->
-        <div id="manualSection" class="input-section">
+        <div id="manualSection" class="input-section" role="tabpanel" aria-labelledby="tab-manual">
             <div class="manual-entry">
                 <h3 id="manualFormTitle">Add Address</h3>
                 <div class="address-form">
@@ -290,7 +289,7 @@
         </div>
 
         <!-- Return Address Section -->
-        <div id="returnSection" class="input-section">
+        <div id="returnSection" class="input-section" role="tabpanel" aria-labelledby="tab-return">
             <div class="return-address-entry">
                 <h3>Create Return Address Labels</h3>
                 <div class="return-address-info">
@@ -366,9 +365,9 @@
 
                 <!-- Icon/Emoji Options (Return Labels Only) -->
                 <div class="icon-options-section">
-                    <div class="icon-options-header" data-click="toggleIconOptions">
+                    <div class="icon-options-header" role="button" tabindex="0" aria-expanded="false" aria-controls="iconOptionsContent" data-click="toggleIconOptions">
                         <span class="icon-options-title">Icon & Emoji Options</span>
-                        <span class="icon-options-toggle" id="iconOptionsToggle">+</span>
+                        <span class="icon-options-toggle" id="iconOptionsToggle" aria-hidden="true">+</span>
                     </div>
                     <div class="icon-options-content" id="iconOptionsContent" style="display: none;">
                     <p class="icon-options-info">Add a decorative icon or emoji to your return address labels</p>
@@ -377,31 +376,31 @@
                     <div class="icon-option-group">
                         <label>Choose Icon:</label>
                         <div class="icon-selector">
-                            <div class="icon-option selected" data-icon="none" data-click="selectIcon" data-arg="none" title="No icon">
+                            <div class="icon-option selected" role="button" tabindex="0" aria-pressed="true" aria-label="No icon" data-icon="none" data-click="selectIcon" data-arg="none" title="No icon">
                                 <span class="icon-none">None</span>
                             </div>
-                            <div class="icon-option" data-icon="gift" data-click="selectIcon" data-arg="gift" title="Gift">
+                            <div class="icon-option" role="button" tabindex="0" aria-pressed="false" aria-label="Gift" data-icon="gift" data-click="selectIcon" data-arg="gift" title="Gift">
                                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 7h-1.1A5.5 5.5 0 0 0 12 2.6 5.5 5.5 0 0 0 5.1 7H4a2 2 0 0 0-2 2v2a1 1 0 0 0 1 1h1v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7h1a1 1 0 0 0 1-1V9a2 2 0 0 0-2-2zm-8-2.7a3.5 3.5 0 0 1 3.5 3.2l.1.5H12V4.3zM8.5 7.5A3.5 3.5 0 0 1 12 4.3V8H8.4l.1-.5zM11 19H6v-7h5v7zm0-9H4V9h7v1zm2 9v-7h5v7h-5zm7-9h-7V9h7v1z"/></svg>
                             </div>
-                            <div class="icon-option" data-icon="heart" data-click="selectIcon" data-arg="heart" title="Heart">
+                            <div class="icon-option" role="button" tabindex="0" aria-pressed="false" aria-label="Heart" data-icon="heart" data-click="selectIcon" data-arg="heart" title="Heart">
                                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
                             </div>
-                            <div class="icon-option" data-icon="star" data-click="selectIcon" data-arg="star" title="Star">
+                            <div class="icon-option" role="button" tabindex="0" aria-pressed="false" aria-label="Star" data-icon="star" data-click="selectIcon" data-arg="star" title="Star">
                                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
                             </div>
-                            <div class="icon-option" data-icon="snowflake" data-click="selectIcon" data-arg="snowflake" title="Snowflake">
+                            <div class="icon-option" role="button" tabindex="0" aria-pressed="false" aria-label="Snowflake" data-icon="snowflake" data-click="selectIcon" data-arg="snowflake" title="Snowflake">
                                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 1v4.07A8 8 0 0 0 5.07 11H1v2h4.07A8 8 0 0 0 11 18.93V23h2v-4.07A8 8 0 0 0 18.93 13H23v-2h-4.07A8 8 0 0 0 13 5.07V1h-2zm1 6a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg>
                             </div>
-                            <div class="icon-option" data-icon="tree" data-click="selectIcon" data-arg="tree" title="Tree">
+                            <div class="icon-option" role="button" tabindex="0" aria-pressed="false" aria-label="Tree" data-icon="tree" data-click="selectIcon" data-arg="tree" title="Tree">
                                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4 12h3v4H4l8 6 8-6h-3v-4h3L12 2zm0 3.5L16.5 11H14v4h-4v-4H7.5L12 5.5z"/></svg>
                             </div>
-                            <div class="icon-option" data-icon="home" data-click="selectIcon" data-arg="home" title="Home">
+                            <div class="icon-option" role="button" tabindex="0" aria-pressed="false" aria-label="Home" data-icon="home" data-click="selectIcon" data-arg="home" title="Home">
                                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
                             </div>
-                            <div class="icon-option" data-icon="mail" data-click="selectIcon" data-arg="mail" title="Mail">
+                            <div class="icon-option" role="button" tabindex="0" aria-pressed="false" aria-label="Mail" data-icon="mail" data-click="selectIcon" data-arg="mail" title="Mail">
                                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
                             </div>
-                            <div class="icon-option" data-icon="flower" data-click="selectIcon" data-arg="flower" title="Flower">
+                            <div class="icon-option" role="button" tabindex="0" aria-pressed="false" aria-label="Flower" data-icon="flower" data-click="selectIcon" data-arg="flower" title="Flower">
                                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0-14C9.5 2 8 4.5 8 6c0 1.2.5 2.3 1.3 3A6 6 0 0 0 6 12c0 1.2.3 2.3 1 3.3-.8.7-1.3 1.8-1.3 3 0 2.5 1.5 5 4.3 5 1.5 0 2.7-1 3.3-1.7.6.7 1.8 1.7 3.3 1.7 2.8 0 4.3-2.5 4.3-5 0-1.2-.5-2.3-1.3-3 .7-1 1-2.1 1-3.3a6 6 0 0 0-3.3-5.3c.8-.7 1.3-1.8 1.3-3 0-2.5-1.5-5-4.3-5-1.5 0-2.7 1-3.3 1.7-.6-.7-1.8-1.7-3.3-1.7z"/></svg>
                             </div>
                         </div>
@@ -413,12 +412,12 @@
                         <div class="color-picker-row">
                             <input type="color" id="iconColor" value="#000000" data-change="setIconColor" data-pass="value">
                             <div class="color-presets">
-                                <button type="button" class="color-preset" style="background: #000000" data-click="pickIconColor" data-arg="#000000" title="Black"></button>
-                                <button type="button" class="color-preset" style="background: #c41e3a" data-click="pickIconColor" data-arg="#c41e3a" title="Christmas Red"></button>
-                                <button type="button" class="color-preset" style="background: #165b33" data-click="pickIconColor" data-arg="#165b33" title="Christmas Green"></button>
-                                <button type="button" class="color-preset" style="background: #0066b2" data-click="pickIconColor" data-arg="#0066b2" title="Hanukkah Blue"></button>
-                                <button type="button" class="color-preset" style="background: #ffd700" data-click="pickIconColor" data-arg="#ffd700" title="Gold"></button>
-                                <button type="button" class="color-preset" style="background: #667eea" data-click="pickIconColor" data-arg="#667eea" title="Purple"></button>
+                                <button type="button" class="color-preset" style="background: #000000" data-click="pickIconColor" data-arg="#000000" title="Black" aria-label="Black icon colour"></button>
+                                <button type="button" class="color-preset" style="background: #c41e3a" data-click="pickIconColor" data-arg="#c41e3a" title="Christmas Red" aria-label="Christmas Red icon colour"></button>
+                                <button type="button" class="color-preset" style="background: #165b33" data-click="pickIconColor" data-arg="#165b33" title="Christmas Green" aria-label="Christmas Green icon colour"></button>
+                                <button type="button" class="color-preset" style="background: #0066b2" data-click="pickIconColor" data-arg="#0066b2" title="Hanukkah Blue" aria-label="Hanukkah Blue icon colour"></button>
+                                <button type="button" class="color-preset" style="background: #ffd700" data-click="pickIconColor" data-arg="#ffd700" title="Gold" aria-label="Gold icon colour"></button>
+                                <button type="button" class="color-preset" style="background: #667eea" data-click="pickIconColor" data-arg="#667eea" title="Purple" aria-label="Purple icon colour"></button>
                             </div>
                         </div>
                     </div>
@@ -427,12 +426,16 @@
                     <div class="icon-option-group">
                         <label>Or Use Emoji:</label>
                         <div class="emoji-picker-wrapper">
-                            <div class="emoji-picker-toggle" id="emojiPickerToggle" data-click="toggleEmojiPicker">
+                            <div class="emoji-picker-toggle" id="emojiPickerToggle" role="button" tabindex="0" aria-expanded="false" aria-controls="emojiPickerDropdown" data-click="toggleEmojiPicker">
                                 <span id="selectedEmojiPreview">Click to select emoji</span>
-                                <span class="emoji-picker-arrow">▼</span>
+                                <span class="emoji-picker-arrow" aria-hidden="true">▼</span>
                             </div>
                             <div class="emoji-picker-dropdown" id="emojiPickerDropdown" style="display: none;">
-                                <emoji-picker id="emojiPicker" data-source="https://cdn.jsdelivr.net/npm/emoji-picker-element-data@1.9.0/en/emojibase/data.json"></emoji-picker>
+                                <emoji-picker id="emojiPicker" data-source="vendor/emoji-picker-element-data/data.json"></emoji-picker>
+                                <div id="emojiTextFallback" class="emoji-text-fallback" style="display: none;">
+                                    <label for="emojiTextInput">Type or paste an emoji:</label>
+                                    <input type="text" id="emojiTextInput" maxlength="16" autocomplete="off">
+                                </div>
                             </div>
                             <div class="emoji-picker-actions" id="emojiPickerActions" style="display: none;">
                                 <span id="selectedEmojiDisplay"></span>
@@ -441,14 +444,14 @@
                         </div>
                     </div>
 
-                    <!-- Custom SVG Upload -->
+                    <!-- Custom image upload -->
                     <div class="icon-option-group">
-                        <label>Custom SVG:</label>
+                        <label>Custom image:</label>
                         <div class="custom-icon-upload">
-                            <input type="file" id="customIconInput" accept=".svg" style="display: none;">
-                            <button class="btn btn-secondary btn-small" data-click="chooseCustomIcon">Upload SVG</button>
+                            <input type="file" id="customIconInput" accept=".svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg" style="display: none;">
+                            <button class="btn btn-secondary btn-small" data-click="chooseCustomIcon">Upload image</button>
                             <span id="customIconName" class="custom-icon-name"></span>
-                            <button id="clearCustomIcon" class="btn-clear-icon" data-click="clearCustomIcon" style="display: none;">×</button>
+                            <button id="clearCustomIcon" class="btn-clear-icon" data-click="clearCustomIcon" aria-label="Remove custom image" title="Remove custom image" style="display: none;">×</button>
                         </div>
                     </div>
                     </div>
@@ -510,7 +513,7 @@
             </div>
         </div>
 
-        <div id="status" class="status"></div>
+        <div id="status" class="status" role="status" aria-live="polite"></div>
 
         <!-- Printing Instructions -->
         <div class="instructions">
@@ -549,11 +552,16 @@
                 © <span id="copyrightYear">2026</span> Free Label Maker | Open Source Project |
                 Your privacy is protected - all processing happens in your browser, no data is sent to any server.
             </div>
+
+            <div class="footer-saved-data">
+                Addresses you enter are remembered in this browser only, so they are here next time.
+                <button type="button" class="link-button" data-click="forgetSavedData">Forget saved addresses</button>
+            </div>
         </div>
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/4.2.1/jspdf.umd.min.js" integrity="sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3" crossorigin="anonymous"></script>
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
+    <script src="vendor/jspdf.umd.min.js"></script>
+    <script src="vendor/xlsx.full.min.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

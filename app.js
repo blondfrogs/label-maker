@@ -145,14 +145,21 @@ function updateGlobalFontPreview() {
     }
 }
 
+// Highlight one preset icon button (or none of them when iconName is null)
+function markSelectedIconOption(iconName) {
+    document.querySelectorAll('.icon-option').forEach(opt => {
+        const isSelected = opt.dataset.icon === iconName;
+        opt.classList.toggle('selected', isSelected);
+        opt.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+    });
+}
+
 // Select icon
 function selectIcon(iconName) {
     selectedIcon = iconName;
 
     // Update UI
-    document.querySelectorAll('.icon-option').forEach(opt => {
-        opt.classList.toggle('selected', opt.dataset.icon === iconName);
-    });
+    markSelectedIconOption(iconName);
 
     // If selecting a preset icon, clear custom icon and emoji
     if (iconName !== 'custom') {
@@ -241,6 +248,19 @@ function updateFontPreview() {
 }
 
 const MAX_SVG_BYTES = 1024 * 1024;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+// Icons are drawn to a square canvas this many pixels wide before going into
+// the PDF. Icons print at most half an inch wide, so this is 800 dpi or better.
+const ICON_RASTER_SIZE = 400;
+
+function isSvgFile(file) {
+    return file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
+}
+
+function isRasterImageFile(file) {
+    return /^image\/(png|jpeg)$/.test(file.type) || /\.(png|jpe?g)$/i.test(file.name);
+}
 
 // Validate an uploaded SVG and give it an explicit size so every browser can
 // draw it to a canvas (Firefox refuses SVGs that have no width/height).
@@ -257,79 +277,106 @@ function prepareSvgForRaster(svgText) {
         const h = parseFloat(root.getAttribute('height'));
         if (w > 0 && h > 0) root.setAttribute('viewBox', `0 0 ${w} ${h}`);
     }
-    root.setAttribute('width', '100');
-    root.setAttribute('height', '100');
+    root.setAttribute('width', String(ICON_RASTER_SIZE));
+    root.setAttribute('height', String(ICON_RASTER_SIZE));
     return new XMLSerializer().serializeToString(doc);
 }
 
-// Handle custom SVG upload
-function setupCustomIconUpload() {
-    const input = document.getElementById('customIconInput');
-    if (input) {
-        input.addEventListener('change', async (e) => {
-            const file = e.target.files[0];
-            if (!file) return;
-
-            // Reset input so the same file can be chosen again
-            input.value = '';
-
-            if (file.size > MAX_SVG_BYTES) {
-                alert('That SVG is too large. Please use a file under 1 MB.');
+// Draw an image (SVG, PNG or JPG blob) onto a square transparent canvas,
+// scaled to fit and centred, and return it as a PNG data URL (null on failure).
+function rasterizeImage(blob) {
+    const url = URL.createObjectURL(blob);
+    return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+            URL.revokeObjectURL(url);
+            const width = img.naturalWidth;
+            const height = img.naturalHeight;
+            if (!width || !height) {
+                resolve(null);
                 return;
             }
+            const canvas = document.createElement('canvas');
+            canvas.width = ICON_RASTER_SIZE;
+            canvas.height = ICON_RASTER_SIZE;
+            const scale = Math.min(ICON_RASTER_SIZE / width, ICON_RASTER_SIZE / height);
+            const drawWidth = width * scale;
+            const drawHeight = height * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, (ICON_RASTER_SIZE - drawWidth) / 2, (ICON_RASTER_SIZE - drawHeight) / 2, drawWidth, drawHeight);
+            resolve(canvas.toDataURL('image/png'));
+        };
+        img.onerror = () => {
+            URL.revokeObjectURL(url);
+            resolve(null);
+        };
+        img.src = url;
+    });
+}
 
-            try {
+// Handle custom image upload (SVG, PNG or JPG)
+function setupCustomIconUpload() {
+    const input = document.getElementById('customIconInput');
+    if (!input) return;
+
+    input.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        // Reset input so the same file can be chosen again
+        input.value = '';
+
+        try {
+            let blob;
+            if (isSvgFile(file)) {
+                if (file.size > MAX_SVG_BYTES) {
+                    alert('That SVG is too large. Please use a file under 1 MB.');
+                    return;
+                }
                 const svgText = prepareSvgForRaster(await file.text());
                 if (!svgText) {
                     alert('Error loading SVG. Please make sure it\'s a valid SVG file.');
                     return;
                 }
-
-                // Convert SVG to data URL for use in PDF
-                const blob = new Blob([svgText], { type: 'image/svg+xml' });
-                const url = URL.createObjectURL(blob);
-
-                // Create an image to convert SVG to PNG (jsPDF works better with raster images)
-                const img = new Image();
-                img.onload = () => {
-                    const canvas = document.createElement('canvas');
-                    canvas.width = 100;
-                    canvas.height = 100;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, 100, 100);
-                    customIconData = canvas.toDataURL('image/png');
-                    URL.revokeObjectURL(url);
-
-                    // A custom icon replaces any emoji
-                    clearEmoji();
-
-                    // Update UI
-                    selectedIcon = 'custom';
-                    useCustomIconPosition = false;
-                    iconPosX = 0.5;
-                    iconPosY = 0.5;
-                    document.querySelectorAll('.icon-option').forEach(opt => {
-                        opt.classList.remove('selected');
-                    });
-                    document.getElementById('customIconName').textContent = file.name;
-                    document.getElementById('clearCustomIcon').style.display = '';
-
-                    // Show the icon in the label preview
-                    updatePreviewControlsVisibility();
-                    updateLabelPreview();
-                };
-                img.onerror = () => {
-                    alert('Error loading SVG. Please make sure it\'s a valid SVG file.');
-                    URL.revokeObjectURL(url);
-                };
-                img.src = url;
-
-            } catch (error) {
-                console.error('Error reading SVG file:', error);
-                alert('Error reading file. Please try again.');
+                blob = new Blob([svgText], { type: 'image/svg+xml' });
+            } else if (isRasterImageFile(file)) {
+                if (file.size > MAX_IMAGE_BYTES) {
+                    alert('That image is too large. Please use a file under 5 MB.');
+                    return;
+                }
+                blob = file;
+            } else {
+                alert('Please choose an SVG, PNG or JPG image.');
+                return;
             }
-        });
-    }
+
+            const dataUrl = await rasterizeImage(blob);
+            if (!dataUrl) {
+                alert('Error loading image. Please make sure it\'s a valid SVG, PNG or JPG file.');
+                return;
+            }
+
+            // A custom image replaces any emoji
+            clearEmoji();
+
+            customIconData = dataUrl;
+            selectedIcon = 'custom';
+            useCustomIconPosition = false;
+            iconPosX = 0.5;
+            iconPosY = 0.5;
+            markSelectedIconOption(null);
+            document.getElementById('customIconName').textContent = file.name;
+            document.getElementById('clearCustomIcon').style.display = '';
+
+            // Show the image in the label preview
+            updatePreviewControlsVisibility();
+            updateLabelPreview();
+        } catch (error) {
+            console.error('Error reading image file:', error);
+            alert('Error reading file. Please try again.');
+        }
+    });
 }
 
 // Clear custom icon
@@ -340,9 +387,7 @@ function clearCustomIcon() {
     document.getElementById('clearCustomIcon').style.display = 'none';
 
     // Select "none" option
-    document.querySelectorAll('.icon-option').forEach(opt => {
-        opt.classList.toggle('selected', opt.dataset.icon === 'none');
-    });
+    markSelectedIconOption('none');
 
     // Update preview and controls visibility
     updatePreviewControlsVisibility();
@@ -355,43 +400,23 @@ function getPresetIconDataUrl(iconName, color = null) {
     if (!path) return null;
 
     const fillColor = color || iconColor || '#000000';
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="100" height="100"><path fill="${fillColor}" d="${path}"/></svg>`;
-    const blob = new Blob([svg], { type: 'image/svg+xml' });
-    const url = URL.createObjectURL(blob);
-
-    return new Promise((resolve) => {
-        const img = new Image();
-        img.onload = () => {
-            const canvas = document.createElement('canvas');
-            canvas.width = 100;
-            canvas.height = 100;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, 100, 100);
-            const dataUrl = canvas.toDataURL('image/png');
-            URL.revokeObjectURL(url);
-            resolve(dataUrl);
-        };
-        img.onerror = () => {
-            URL.revokeObjectURL(url);
-            resolve(null);
-        };
-        img.src = url;
-    });
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${ICON_RASTER_SIZE}" height="${ICON_RASTER_SIZE}"><path fill="${fillColor}" d="${path}"/></svg>`;
+    return rasterizeImage(new Blob([svg], { type: 'image/svg+xml' }));
 }
 
 // Convert emoji to data URL for PDF
 function getEmojiDataUrl(emoji) {
     return new Promise((resolve) => {
         const canvas = document.createElement('canvas');
-        canvas.width = 100;
-        canvas.height = 100;
+        canvas.width = ICON_RASTER_SIZE;
+        canvas.height = ICON_RASTER_SIZE;
         const ctx = canvas.getContext('2d');
 
         // Draw emoji centered on canvas
-        ctx.font = '80px Arial, "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+        ctx.font = `${ICON_RASTER_SIZE * 0.8}px Arial, "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(emoji, 50, 55);
+        ctx.fillText(emoji, ICON_RASTER_SIZE / 2, ICON_RASTER_SIZE * 0.55);
 
         resolve(canvas.toDataURL('image/png'));
     });
@@ -411,10 +436,30 @@ function setIconColor(color) {
 function toggleEmojiPicker() {
     const dropdown = document.getElementById('emojiPickerDropdown');
     const toggle = document.getElementById('emojiPickerToggle');
-    const isVisible = dropdown.style.display !== 'none';
+    setEmojiPickerOpen(dropdown.style.display === 'none');
+}
 
-    dropdown.style.display = isVisible ? 'none' : 'block';
-    toggle.classList.toggle('active', !isVisible);
+function setEmojiPickerOpen(open) {
+    const dropdown = document.getElementById('emojiPickerDropdown');
+    const toggle = document.getElementById('emojiPickerToggle');
+    if (dropdown) dropdown.style.display = open ? 'block' : 'none';
+    if (toggle) {
+        toggle.classList.toggle('active', open);
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+}
+
+// First emoji in a piece of typed or pasted text ('' if there is none)
+function firstEmoji(text) {
+    const isEmoji = part => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(part);
+    if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+        for (const { segment } of new Intl.Segmenter().segment(text)) {
+            if (isEmoji(segment)) return segment;
+        }
+        return '';
+    }
+    const match = text.match(/\p{Extended_Pictographic}\uFE0F?/u);
+    return match ? match[0] : '';
 }
 
 // Handle emoji selection from picker
@@ -432,9 +477,7 @@ function selectEmoji(emoji) {
     iconPosY = 0.5;
 
     // Update UI - deselect all icons
-    document.querySelectorAll('.icon-option').forEach(opt => {
-        opt.classList.remove('selected');
-    });
+    markSelectedIconOption(null);
 
     // Update preview text in toggle button
     const preview = document.getElementById('selectedEmojiPreview');
@@ -452,10 +495,7 @@ function selectEmoji(emoji) {
     }
 
     // Close the dropdown
-    const dropdown = document.getElementById('emojiPickerDropdown');
-    const toggle = document.getElementById('emojiPickerToggle');
-    if (dropdown) dropdown.style.display = 'none';
-    if (toggle) toggle.classList.remove('active');
+    setEmojiPickerOpen(false);
 
     // Update preview and controls visibility
     updatePreviewControlsVisibility();
@@ -467,9 +507,7 @@ function clearEmoji() {
     currentEmoji = '';
     if (selectedIcon === 'emoji') {
         selectedIcon = 'none';
-        document.querySelectorAll('.icon-option').forEach(opt => {
-            opt.classList.toggle('selected', opt.dataset.icon === 'none');
-        });
+        markSelectedIconOption('none');
     }
 
     // Reset preview text in toggle button
@@ -491,9 +529,32 @@ function clearEmoji() {
 // Setup emoji picker event listener
 function setupEmojiPicker() {
     const picker = document.getElementById('emojiPicker');
-    if (picker) {
+    const fallback = document.getElementById('emojiTextFallback');
+    const textInput = document.getElementById('emojiTextInput');
+
+    if (location.protocol === 'file:') {
+        // Browsers will not load the picker or its emoji list when the page is
+        // opened straight from disk, so offer a plain text box instead.
+        if (picker) picker.style.display = 'none';
+        if (fallback) fallback.style.display = '';
+    } else if (picker) {
+        const script = document.createElement('script');
+        script.type = 'module';
+        script.src = 'vendor/emoji-picker-element/index.js';
+        document.head.appendChild(script);
+
         picker.addEventListener('emoji-click', event => {
             selectEmoji(event.detail.unicode);
+        });
+    }
+
+    if (textInput) {
+        textInput.addEventListener('input', () => {
+            const emoji = firstEmoji(textInput.value);
+            if (emoji) {
+                textInput.value = '';
+                selectEmoji(emoji);
+            }
         });
     }
 
@@ -501,11 +562,9 @@ function setupEmojiPicker() {
     document.addEventListener('click', (e) => {
         const wrapper = document.querySelector('.emoji-picker-wrapper');
         const dropdown = document.getElementById('emojiPickerDropdown');
-        const toggle = document.getElementById('emojiPickerToggle');
 
-        if (wrapper && !wrapper.contains(e.target)) {
-            if (dropdown) dropdown.style.display = 'none';
-            if (toggle) toggle.classList.remove('active');
+        if (wrapper && !wrapper.contains(e.target) && dropdown && dropdown.style.display !== 'none') {
+            setEmojiPickerOpen(false);
         }
     });
 }
@@ -684,6 +743,8 @@ function toggleIconOptions() {
         const isHidden = content.style.display === 'none';
         content.style.display = isHidden ? 'block' : 'none';
         toggle.textContent = isHidden ? '−' : '+';
+        const header = document.querySelector('.icon-options-header');
+        if (header) header.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
     }
 }
 
@@ -1146,7 +1207,8 @@ const CLICK_ACTIONS = {
     clearCustomIcon: () => clearCustomIcon(),
     resetIconPosition: () => resetIconPosition(),
     generateReturnLabels: () => generateReturnLabels(),
-    clearReturnForm: () => clearReturnForm()
+    clearReturnForm: () => clearReturnForm(),
+    forgetSavedData: () => forgetSavedData()
 };
 
 const CHANGE_ACTIONS = {
@@ -1167,6 +1229,34 @@ function setupActionHandlers() {
         if (!action) return;
         if (el.tagName === 'A') e.preventDefault();
         action(el.dataset.arg);
+    });
+
+    // Enter/Space activates controls that are not native buttons or links
+    document.addEventListener('keydown', (e) => {
+        const el = e.target;
+        if (e.key === 'Enter' || e.key === ' ') {
+            if (!el.matches || !el.matches('[data-click]') || /^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) return;
+            const action = CLICK_ACTIONS[el.dataset.click];
+            if (!action) return;
+            e.preventDefault();
+            action(el.dataset.arg);
+            return;
+        }
+
+        // Arrow keys move between the tabs
+        if (el.matches && el.matches('[role="tab"]')) {
+            const tabs = Array.from(document.querySelectorAll('.tab-button'));
+            const current = tabs.indexOf(el);
+            let next = -1;
+            if (e.key === 'ArrowRight') next = (current + 1) % tabs.length;
+            else if (e.key === 'ArrowLeft') next = (current - 1 + tabs.length) % tabs.length;
+            else if (e.key === 'Home') next = 0;
+            else if (e.key === 'End') next = tabs.length - 1;
+            if (next < 0) return;
+            e.preventDefault();
+            switchTab(tabs[next].dataset.arg);
+            tabs[next].focus();
+        }
     });
 
     document.addEventListener('change', (e) => {
@@ -1459,7 +1549,7 @@ async function generateReturnLabels() {
             successMsg += ` Skipped first ${skipCount} position${skipCount > 1 ? 's' : ''}.`;
         }
         successMsg += ' PDF download started.';
-        showStatus(successMsg, 'success');
+        showStatus(successMsg + pdfFontNote, 'success');
     } catch (error) {
         console.error(error);
         showStatus('Error generating labels: ' + error.message, 'error');
@@ -1485,6 +1575,24 @@ function clearReturnForm() {
     } catch (e) {}
 }
 
+// Remove every address this browser has remembered (manual, uploaded and return)
+function forgetSavedData() {
+    if (!confirm('Remove all addresses saved in this browser? This cannot be undone.')) return;
+
+    cancelEdit();
+    manualAddresses = [];
+    updateAddressesList();
+    cancelPreview();
+    clearReturnForm();
+    try {
+        [STORAGE_KEY, UPLOAD_STORAGE_KEY, RETURN_STORAGE_KEY].forEach(key => localStorage.removeItem(key));
+    } catch (e) {
+        console.warn('Could not clear saved addresses:', e);
+    }
+    updateLabelPreview();
+    showStatus('Saved addresses have been removed from this browser.', 'success');
+}
+
 // Clear all saved addresses
 function clearAllAddresses() {
     if (manualAddresses.length === 0) return;
@@ -1497,26 +1605,33 @@ function clearAllAddresses() {
 }
 
 function switchTab(tab) {
-    const buttons = document.querySelectorAll('.tab-button');
-    const sections = document.querySelectorAll('.input-section');
+    const sectionIds = { upload: 'uploadSection', manual: 'manualSection', return: 'returnSection' };
+    const section = document.getElementById(sectionIds[tab]);
+    if (!section || section.classList.contains('active')) return;
 
-    buttons.forEach(btn => btn.classList.remove('active'));
-    sections.forEach(section => section.classList.remove('active'));
+    document.querySelectorAll('.tab-button').forEach(btn => {
+        const isActive = btn.dataset.arg === tab;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        btn.tabIndex = isActive ? 0 : -1;
+    });
+    document.querySelectorAll('.input-section').forEach(el => {
+        el.classList.toggle('active', el === section);
+    });
 
-    if (tab === 'upload') {
-        buttons[0].classList.add('active');
-        document.getElementById('uploadSection').classList.add('active');
-    } else if (tab === 'manual') {
-        buttons[1].classList.add('active');
-        document.getElementById('manualSection').classList.add('active');
-    } else if (tab === 'return') {
-        buttons[2].classList.add('active');
-        document.getElementById('returnSection').classList.add('active');
-    }
+    // A message about one tab should not linger on another
+    status.style.display = 'none';
 }
 
 // File upload handlers
 dropZone.addEventListener('click', () => fileInput.click());
+
+dropZone.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        fileInput.click();
+    }
+});
 
 dropZone.addEventListener('dragover', (e) => {
     e.preventDefault();
@@ -1820,11 +1935,10 @@ function formatAddressForLabel(addressData) {
     }
 }
 
-function drawLabel(pdf, addressData, x, y, template, iconDataUrl) {
+function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = getSelectedFont()) {
     if (!addressData) return;
 
     const formatted = formatAddressForLabel(addressData);
-    const fontFamily = getSelectedFont();
     const iconPosition = getIconPosition();
     const hasIcon = iconDataUrl && selectedIcon !== 'none';
 
@@ -2020,14 +2134,97 @@ function drawLabel(pdf, addressData, x, y, template, iconDataUrl) {
     }
 }
 
+// The PDF's built-in fonts only cover Western European characters. When an
+// address needs more (e.g. Polish, Greek, Cyrillic), the matching DejaVu font
+// is loaded on demand and embedded in the PDF instead.
+const UNICODE_FONTS = {
+    helvetica: { name: 'DejaVuSans', normal: 'DejaVuSans.ttf', bold: 'DejaVuSans-Bold.ttf' },
+    times: { name: 'DejaVuSerif', normal: 'DejaVuSerif.ttf', bold: 'DejaVuSerif-Bold.ttf' },
+    courier: { name: 'DejaVuSansMono', normal: 'DejaVuSansMono.ttf', bold: 'DejaVuSansMono-Bold.ttf' }
+};
+
+// Extra sentence added to the "PDF generated" message when a font problem is found
+let pdfFontNote = '';
+
+// All text that will be printed for a list of addresses (null entries are skipped labels)
+function collectLabelText(addresses) {
+    const seen = new Set();
+    let text = '';
+    for (const address of addresses) {
+        if (!address || seen.has(address)) continue;
+        seen.add(address);
+        for (const value of Object.values(address)) {
+            if (typeof value === 'string') text += value + value.toUpperCase();
+        }
+    }
+    return text;
+}
+
+// Load one font file (base64) from vendor/fonts. A <script> tag is used so
+// this also works when index.html is opened straight from disk.
+function loadFontFile(fileName) {
+    const loaded = () => (window.LABEL_MAKER_FONTS || {})[fileName];
+    if (loaded()) return Promise.resolve(loaded());
+    return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'vendor/fonts/' + fileName.replace(/\.ttf$/, '.js');
+        script.onload = () => (loaded() ? resolve(loaded()) : reject(new Error('Font file is empty: ' + fileName)));
+        script.onerror = () => reject(new Error('Could not load font: ' + fileName));
+        document.head.appendChild(script);
+    });
+}
+
+// Characters in the text that the embedded font has no glyph for
+function findUnprintableCharacters(pdf, fontName, text) {
+    const metadata = pdf.getFont(fontName, 'normal').metadata;
+    if (!metadata || typeof metadata.characterToGlyph !== 'function') return [];
+    const missing = new Set();
+    for (const char of text) {
+        const code = char.codePointAt(0);
+        if (code < 0x20 || missing.has(char)) continue;
+        if (code > 0xFFFF || !metadata.characterToGlyph(code)) missing.add(char);
+    }
+    return Array.from(missing);
+}
+
 async function generateLabelsPDF(addresses) {
     const template = TEMPLATES[currentTemplate];
     const { jsPDF } = window.jspdf;
+
+    const labelText = collectLabelText(addresses);
+    const needsUnicodeFont = /[^\u0000-\u00FF]/.test(labelText);
+    let fontFamily = getSelectedFont();
+    pdfFontNote = '';
+
     const pdf = new jsPDF({
         orientation: 'portrait',
         unit: 'in',
-        format: currentRegion === 'US' ? 'letter' : 'a4'
+        format: currentRegion === 'US' ? 'letter' : 'a4',
+        compress: needsUnicodeFont // embedded fonts are large; compress the file
     });
+
+    if (needsUnicodeFont) {
+        const font = UNICODE_FONTS[fontFamily] || UNICODE_FONTS.helvetica;
+        try {
+            const [normal, bold] = await Promise.all([loadFontFile(font.normal), loadFontFile(font.bold)]);
+            pdf.addFileToVFS(font.normal, normal);
+            pdf.addFont(font.normal, font.name, 'normal');
+            pdf.addFileToVFS(font.bold, bold);
+            pdf.addFont(font.bold, font.name, 'bold');
+            fontFamily = font.name;
+
+            const missing = findUnprintableCharacters(pdf, font.name, labelText);
+            if (missing.length > 0) {
+                pdfFontNote = ` Note: these characters are not available in the PDF font and may print as blanks: ${missing.slice(0, 12).join(' ')}`;
+            }
+            if (/[\u0590-\u08FF]/.test(labelText)) {
+                pdfFontNote += ' Note: right-to-left text (such as Hebrew or Arabic) may not print in the correct order.';
+            }
+        } catch (error) {
+            console.warn('Could not load the extended font:', error);
+            pdfFontNote = ' Note: the extended font could not be loaded, so accented or non-English characters may not print correctly.';
+        }
+    }
 
     // Get icon data URL if an icon is selected
     let iconDataUrl = null;
@@ -2060,7 +2257,7 @@ async function generateLabelsPDF(addresses) {
                 const x = template.sideMargin + (col * template.hPitch);
                 const y = template.topMargin + (row * template.vPitch);
 
-                drawLabel(pdf, addressData, x, y, template, iconDataUrl);
+                drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily);
             }
         }
     }
@@ -2374,10 +2571,10 @@ async function generateFromPreview() {
             successMsg += ` Skipped first ${skipCount} position${skipCount > 1 ? 's' : ''}.`;
         }
         successMsg += ' PDF download started.';
-        showStatus(successMsg, 'success');
 
-        // Clear preview after generating
+        // Clear preview after generating (this hides the status, so report success afterwards)
         cancelPreview();
+        showStatus(successMsg + pdfFontNote, 'success');
     } catch (error) {
         console.error(error);
         showStatus('Error generating labels: ' + error.message, 'error');
@@ -2688,7 +2885,7 @@ async function generateFromManual() {
             successMsg += ` Skipped first ${skipCount} position${skipCount > 1 ? 's' : ''}.`;
         }
         successMsg += ' PDF download started.';
-        showStatus(successMsg, 'success');
+        showStatus(successMsg + pdfFontNote, 'success');
     } catch (error) {
         console.error(error);
         showStatus('Error generating labels: ' + error.message, 'error');

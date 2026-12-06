@@ -68,6 +68,21 @@ Built with:
 - Exact Avery 8160 specifications (0.5" top margin, 0.19" side margins, 2.75" horizontal pitch)
 - No backend required - fully static
 
+## Security
+
+- Third-party libraries are pinned to exact versions and loaded with Subresource Integrity hashes, so a changed or tampered CDN file will not run:
+  - jsPDF 4.2.1 (PDF generation)
+  - SheetJS 0.20.3 (example .xlsx download)
+  - emoji-picker-element 1.30.0 with emoji-picker-element-data 1.9.0
+- A Content-Security-Policy in `index.html` blocks inline scripts and any script, connection, or frame not listed there.
+- Text from uploaded files is escaped before it is shown on the page.
+
+When upgrading a library, update its version in the `<script>` tag **and** in the Content-Security-Policy, then regenerate the hash:
+
+```bash
+curl -s <library-url> | openssl dgst -sha384 -binary | openssl base64 -A
+```
+
 ## Local Development
 
 Simply open `index.html` in any modern web browser. No build process or dependencies to install!
@@ -81,7 +96,7 @@ To run in a Docker container:
 docker build -t label-maker .
 
 # Run the container
-docker run -p 8080:80 label-maker
+docker run -p 8080:8080 label-maker
 ```
 
 Then open http://localhost:8080 in your browser.

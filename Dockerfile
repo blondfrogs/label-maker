@@ -1,3 +1,4 @@
-FROM nginx:alpine
+# Runs nginx as a non-root user and listens on 8080
+FROM nginxinc/nginx-unprivileged:stable-alpine
 COPY index.html styles.css app.js /usr/share/nginx/html/
-EXPOSE 80
+EXPOSE 8080

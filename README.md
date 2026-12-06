@@ -105,6 +105,27 @@ When the page is opened straight from disk, browsers will not load the emoji pic
 python3 -m http.server 8000
 ```
 
+### Code layout
+
+The app's JavaScript is in `js/`, one file per feature, loaded as plain scripts in the order listed at the bottom of `index.html`:
+
+| File | What it holds |
+| --- | --- |
+| `core.js` | Shared state, page elements and small helpers (loaded first) |
+| `parsing.js` | Reading CSV/TSV, spreadsheets and Google Sheets links; column matching; address formatting |
+| `settings.js` | Step 2: paper size, template, Skip Labels, font |
+| `return-icons.js` | Return Address tab: icons, emoji, custom image |
+| `return-preview.js` | Return Address tab: the form and single-label preview |
+| `address-lists.js` | Review-list rows, the add/edit form and CSV export shared by Upload and Manual |
+| `upload.js` | Upload File tab: loading files and sheets, the column panel, the review list |
+| `manual.js` | Manual Entry tab |
+| `examples.js` | Sample addresses, example downloads, file-format help |
+| `pdf.js` | Building and downloading the PDF |
+| `sheet-preview.js` | Step 3: the page preview |
+| `main.js` | Button wiring, tabs and start-up (loaded last) |
+
+New features go in the file for their area, or a new file added to that list.
+
 ### Tests
 
 The browser tests use [Playwright](https://playwright.dev/) and run on every pull request.

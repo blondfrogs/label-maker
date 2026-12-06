@@ -62,44 +62,47 @@
 
             <!-- Upload Section -->
             <div id="uploadSection" class="input-section active" role="tabpanel" aria-labelledby="tab-upload">
-                <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="Choose a CSV, TSV or Excel file to upload">
-                    <div class="drop-zone-icon" aria-hidden="true">📄</div>
-                    <div class="drop-zone-text">Drag & drop your CSV, TSV or Excel file here</div>
-                    <div class="drop-zone-hint">or click to browse</div>
-                </div>
-                <input type="file" id="fileInput" class="file-input" accept=".csv,.tsv,.txt,.xlsx,.xls">
-
-                <div class="sheet-link" id="sheetLink">
-                    <label for="sheetLinkInput">Or load a Google Sheet from its link:</label>
-                    <div class="sheet-link-row">
-                        <input type="url" id="sheetLinkInput" placeholder="https://docs.google.com/spreadsheets/d/..." autocomplete="off" spellcheck="false">
-                        <button type="button" class="btn btn-secondary" id="sheetLinkButton" data-click="loadSheetLink">Load</button>
+            <div class="upload-grid">
+                <div class="upload-main">
+                    <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="Choose a CSV, TSV or Excel file to upload">
+                        <div class="drop-zone-icon" aria-hidden="true">📄</div>
+                        <div class="drop-zone-text">Drag & drop your CSV, TSV or Excel file here</div>
+                        <div class="drop-zone-hint">or click to browse</div>
                     </div>
-                    <p class="sheet-link-hint">
-                        The sheet must be shared as "Anyone with the link". It is downloaded straight from Google to your browser;
-                        the tab that is open in the link is the one that is read.
-                    </p>
+                    <input type="file" id="fileInput" class="file-input" accept=".csv,.tsv,.txt,.xlsx,.xls">
+
+                    <div class="sheet-link" id="sheetLink">
+                        <label for="sheetLinkInput">Or load a Google Sheet from its link:</label>
+                        <div class="sheet-link-row">
+                            <input type="url" id="sheetLinkInput" placeholder="https://docs.google.com/spreadsheets/d/..." autocomplete="off" spellcheck="false">
+                            <button type="button" class="btn btn-secondary" id="sheetLinkButton" data-click="loadSheetLink">Load</button>
+                        </div>
+                        <p class="sheet-link-hint">
+                            The sheet must be shared as "Anyone with the link". It is downloaded straight from Google to your browser;
+                            the tab that is open in the link is the one that is read.
+                        </p>
+                    </div>
                 </div>
 
-                <div class="format-info">
-                    <div class="example-links">
-                        <span>Need a starting point?</span>
-                        <a href="#" class="download-example" data-click="downloadExampleCSV">📥 Download example.csv</a>
-                        <a href="#" class="download-example" data-click="downloadExampleExcel">📊 Download example.xlsx</a>
-                    </div>
+                <aside class="format-info" aria-label="Example files and file format">
+                    <h3>Example files</h3>
+                    <a href="#" class="download-example" data-click="downloadExampleCSV">📥 Download example.csv</a>
+                    <a href="#" class="download-example" data-click="downloadExampleExcel">📊 Download example.xlsx</a>
+                    <p class="format-info-tip">Edit one with your addresses, then upload it.</p>
                     <details class="format-help" id="formatHelp">
                         <summary>What should my file look like?</summary>
-                        <p style="margin-top: 12px;">The first row holds the column headings. Your file can use either format:</p>
+                        <p style="margin-top: 10px;">The first row holds the column headings. Either format works:</p>
                         <div class="format-example" style="font-size: 11px;" id="formatExample">
                             <!-- Content updated by JavaScript based on region -->
                         </div>
                         <p style="margin-top: 10px; font-size: 12px; color: #888;">
-                            💡 <strong>Tip:</strong> Download the Excel file, edit it with your addresses, then upload it here. Only the first sheet is read. Columns are matched by their headings, so they can be in any order.
+                            Only the first sheet of an Excel file is read. Columns are matched by their headings, so they can be in any order.
                         </p>
                     </details>
-                </div>
+                </aside>
+            </div>
 
-                <!-- Preview Section for File Upload -->
+            <!-- Preview Section for File Upload -->
                 <div id="previewSection" class="preview-section">
                     <details class="column-map" id="columnMap" hidden>
                         <summary>How your columns were read</summary>

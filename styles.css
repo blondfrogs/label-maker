@@ -1993,13 +1993,6 @@ emoji-picker {
 }
 
 /* File format help */
-.example-links {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 15px;
-}
-
 .format-help {
     margin-top: 8px;
 }
@@ -2193,4 +2186,78 @@ input.field-error {
     font-size: 13px;
     color: #7a5b00;
     line-height: 1.5;
+}
+
+/* ---------- Compact upload area: drop zone on the left, example files on the right ---------- */
+.upload-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 250px;
+    gap: 16px;
+    align-items: start;
+}
+
+.drop-zone {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 14px;
+    padding: 22px 16px;
+    border-width: 2px;
+}
+
+.drop-zone-icon {
+    font-size: 30px;
+    margin-bottom: 0;
+}
+
+.drop-zone-text {
+    font-size: 16px;
+    margin-bottom: 0;
+}
+
+.drop-zone-hint {
+    flex-basis: 100%;
+    font-size: 13px;
+}
+
+.sheet-link {
+    margin-top: 12px;
+}
+
+.upload-grid .format-info {
+    margin-top: 0;
+    padding: 14px 16px;
+}
+
+.upload-grid .format-info h3 {
+    margin: 0 0 4px;
+    font-size: 14px;
+}
+
+.upload-grid .download-example {
+    display: block;
+    margin-top: 6px;
+}
+
+.format-info-tip {
+    margin-top: 8px;
+    font-size: 12px;
+    color: #888;
+}
+
+.upload-grid .format-help > summary {
+    padding: 8px 0 0;
+    font-size: 13px;
+}
+
+.upload-grid .format-example {
+    overflow-x: visible;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+    .upload-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }

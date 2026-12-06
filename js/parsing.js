@@ -1,0 +1,358 @@
+// Reading address data: CSV/TSV text, spreadsheets, Google Sheets links, column matching, and turning an address into label lines.
+
+// Split delimited text (CSV, TSV or semicolon-separated) into rows of cells.
+// Follows the usual CSV rules: fields may be wrapped in double quotes, a quoted
+// field may contain the delimiter or line breaks, and "" inside quotes is a
+// literal quote. Line breaks inside a cell become spaces; blank rows are dropped.
+function parseDelimited(content) {
+    const text = content.replace(/^﻿/, '');
+    const delimiter = detectDelimiter(text);
+    const rows = [];
+    let row = [];
+    let cell = '';
+    let inQuotes = false;
+
+    const endCell = () => {
+        row.push(cell.replace(/\s*[\r\n]+\s*/g, ' ').trim());
+        cell = '';
+    };
+    const endRow = () => {
+        endCell();
+        if (row.some(value => value !== '')) rows.push(row);
+        row = [];
+    };
+
+    for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        if (inQuotes) {
+            if (char === '"') {
+                if (text[i + 1] === '"') {
+                    cell += '"';
+                    i++;
+                } else {
+                    inQuotes = false;
+                }
+            } else {
+                cell += char;
+            }
+        } else if (char === '"') {
+            inQuotes = true;
+        } else if (char === delimiter) {
+            endCell();
+        } else if (char === '\n' || char === '\r') {
+            if (char === '\r' && text[i + 1] === '\n') i++;
+            endRow();
+        } else {
+            cell += char;
+        }
+    }
+    endRow();
+    return rows;
+}
+
+// Pick the separator used most often in the first line (outside quotes)
+function detectDelimiter(text) {
+    const counts = { '\t': 0, ',': 0, ';': 0 };
+    let inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        if (char === '"') {
+            inQuotes = !inQuotes;
+        } else if (!inQuotes) {
+            if (char === '\n' || char === '\r') break;
+            if (char in counts) counts[char]++;
+        }
+    }
+    let best = ',';
+    for (const candidate of ['\t', ',', ';']) {
+        if (counts[candidate] > counts[best]) best = candidate;
+    }
+    return best;
+}
+
+// Column headings we recognise for each address field, compared after
+// lowercasing and removing spaces and punctuation ("First Name" -> "firstname").
+const HEADER_ALIASES = {
+    title: ['title', 'prefix', 'salutation'],
+    firstName: ['firstname', 'first', 'givenname', 'forename'],
+    lastName: ['lastname', 'last', 'surname', 'familyname'],
+    suffix: ['suffix'],
+    fullname: ['fullname', 'name', 'recipient', 'addressee', 'contact', 'contactname'],
+    address1: ['address1', 'addressline1', 'address', 'street', 'streetaddress', 'street1', 'addr1'],
+    address2: ['address2', 'addressline2', 'street2', 'addr2', 'apt', 'apartment', 'unit', 'suite'],
+    city: ['city', 'town', 'towncity', 'citytown'],
+    state: ['state', 'province', 'stateprovince', 'county', 'region', 'countyregion', 'st'],
+    postalCode: ['zip', 'zipcode', 'postalcode', 'postcode', 'postal', 'zippostalcode', 'zippostcode'],
+    country: ['country'],
+    cityStateZip: ['citystatezip', 'citystatezipcode', 'citystatepostalcode', 'citypostcode', 'citystpostcode']
+};
+
+// Work out which column holds which field. Returns { field: columnIndex }.
+function mapHeaderColumns(headerRow) {
+    const columns = {};
+    headerRow.forEach((heading, index) => {
+        const key = heading.toLowerCase().replace(/[^a-z0-9]/g, '');
+        for (const [field, aliases] of Object.entries(HEADER_ALIASES)) {
+            if (aliases.includes(key) && columns[field] === undefined) {
+                columns[field] = index;
+                break;
+            }
+        }
+    });
+    return columns;
+}
+
+// Guess which column is which from position alone, for files whose headings
+// are not recognised: name, street, then city / state / ZIP.
+function guessColumnsByPosition(headerRow) {
+    const count = headerRow.length;
+    const looksExpanded = headerRow.some(heading => /first|last|postal|address 1/i.test(heading));
+
+    if (looksExpanded && count >= 7) {
+        // Title, First, Last, Suffix, Address 1, Address 2, City, State, Postal Code, Country
+        const fields = ['title', 'firstName', 'lastName', 'suffix', 'address1', 'address2', 'city', 'state', 'postalCode', 'country'];
+        const columns = {};
+        fields.forEach((field, index) => {
+            if (index < count) columns[field] = index;
+        });
+        return columns;
+    }
+    if (count === 3) return { fullname: 0, address1: 1, cityStateZip: 2 };
+    if (count === 4) return { fullname: 0, address1: 1, city: 2, postalCode: 3 };
+    if (count === 5) return { fullname: 0, address1: 1, city: 2, state: 3, postalCode: 4 };
+    if (count >= 6) return { fullname: 0, address1: 1, city: 2, state: 3, postalCode: 4, country: 5 };
+    return {};
+}
+
+// Decide which column holds which field: by heading when the headings are
+// recognised, otherwise by position (guessed: true).
+function resolveColumns(headerRow) {
+    const columns = mapHeaderColumns(headerRow);
+    const hasName = columns.fullname !== undefined || columns.firstName !== undefined || columns.lastName !== undefined;
+    const hasPlace = columns.city !== undefined || columns.postalCode !== undefined || columns.cityStateZip !== undefined;
+    if (hasName && columns.address1 !== undefined && hasPlace) {
+        return { columns, guessed: false };
+    }
+    return { columns: guessColumnsByPosition(headerRow), guessed: true };
+}
+
+function parseData(content) {
+    return parseRows(parseDelimited(content));
+}
+
+// Turn rows of cells (first row = headings) into address objects.
+// columnsOverride ({ field: columnIndex }) replaces the automatic column
+// matching when the user has corrected it.
+function parseRows(rows, columnsOverride = null) {
+    if (rows.length < 2) return [];
+
+    const headerParts = rows[0].map(p => p.toLowerCase());
+
+    // Detect region from headers and auto-switch if needed
+    const hasUKHeaders = headerParts.some(h =>
+        h.includes('county') || h.includes('region') || h === 'postcode'
+    );
+    const hasUSHeaders = headerParts.some(h =>
+        h === 'state' || h.includes('zip')
+    );
+
+    // Auto-switch region if we detect a clear match (only when the file is first read)
+    if (columnsOverride) {
+        // keep the paper size the user has now
+    } else if (hasUKHeaders && !hasUSHeaders && currentRegion === 'US') {
+        setRegion('UK');
+        showStatus('Detected UK/EU format - automatically switched to A4 templates.', 'success');
+    } else if (hasUSHeaders && !hasUKHeaders && currentRegion === 'UK') {
+        setRegion('US');
+        showStatus('Detected US format - automatically switched to Letter templates.', 'success');
+    }
+
+    // Spreadsheets store ZIP codes as numbers and drop leading zeros (02101 -> 2101)
+    const dataRows = rows.slice(1).map(row => row.map((cell, col) =>
+        (headerParts[col] || '').includes('zip') && /^\d{3,4}$/.test(cell) ? cell.padStart(5, '0') : cell
+    ));
+
+    const columns = columnsOverride || resolveColumns(rows[0]).columns;
+    const hasPlace = columns.city !== undefined || columns.postalCode !== undefined;
+
+    return dataRows.map(row => {
+        const get = field => (columns[field] === undefined ? '' : row[columns[field]] || '');
+
+        if (!hasPlace) {
+            // Simple format: one combined "City State Zip" column
+            const fullname = get('fullname') || [get('title'), get('firstName'), get('lastName'), get('suffix')].filter(Boolean).join(' ');
+            const address = [get('address1'), get('address2')].filter(Boolean).join(' ');
+            const cityStateZip = get('cityStateZip');
+            return (fullname || address || cityStateZip) ? { fullname, address, cityStateZip } : null;
+        }
+
+        let firstName = get('firstName');
+        let lastName = get('lastName');
+        if (!firstName && !lastName && get('fullname')) {
+            // A single name column: first word is the first name, the rest the last name
+            const nameParts = get('fullname').split(/\s+/);
+            firstName = nameParts[0];
+            lastName = nameParts.slice(1).join(' ');
+        }
+
+        const address = {
+            title: get('title'),
+            firstName,
+            lastName,
+            suffix: get('suffix'),
+            address1: get('address1'),
+            address2: get('address2'),
+            address2SameLine: false,
+            city: get('city'),
+            state: get('state'),
+            postalCode: get('postalCode'),
+            country: get('country')
+        };
+        const hasContent = Object.values(address).some(value => value !== '' && value !== false);
+        return hasContent ? address : null;
+    }).filter(item => item !== null);
+}
+
+// ---------- Incomplete addresses ----------
+
+// What an address is missing, as a list of words ([] when it looks complete)
+function addressProblems(address) {
+    const problems = [];
+    if (address.firstName !== undefined) {
+        if (!address.firstName && !address.lastName) problems.push('name');
+        if (!address.address1) problems.push('street address');
+        if (!address.city) problems.push('city');
+        if (!address.postalCode) problems.push(currentRegion === 'US' ? 'ZIP code' : 'postcode');
+    } else {
+        if (!address.fullname) problems.push('name');
+        if (!address.address) problems.push('street address');
+        if (!address.cityStateZip) problems.push(currentRegion === 'US' ? 'city, state and ZIP' : 'town and postcode');
+    }
+    return problems;
+}
+
+function formatAddressForLabel(addressData) {
+    // Check if this is the new format (has firstName field) or old format
+    if (addressData.firstName !== undefined) {
+        // New format - build name line from components
+        const nameParts = [];
+        if (addressData.title) nameParts.push(addressData.title);
+        if (addressData.firstName) nameParts.push(addressData.firstName);
+        if (addressData.lastName) nameParts.push(addressData.lastName);
+        if (addressData.suffix) nameParts.push(addressData.suffix);
+        const fullname = nameParts.join(' ');
+
+        // Build address lines
+        let addressLine1 = addressData.address1 || '';
+        let addressLine2 = addressData.address2 || '';
+        const address2SameLine = addressData.address2SameLine || false;
+
+        // Store individual components for region-specific formatting
+        const city = addressData.city || '';
+        const state = addressData.state || '';
+        const postalCode = addressData.postalCode || '';
+        const country = addressData.country || '';
+
+        // Build US-style location line (City, State ZIP)
+        const locationParts = [];
+        if (city) locationParts.push(city);
+        if (state) {
+            if (locationParts.length > 0) {
+                locationParts[locationParts.length - 1] += ',';
+            }
+            locationParts.push(state);
+        }
+        if (postalCode) locationParts.push(postalCode);
+        if (country && country.toUpperCase() !== 'USA' && country.toUpperCase() !== 'US') {
+            locationParts.push(country);
+        }
+        const location = locationParts.join(' ');
+
+        return { fullname, addressLine1, addressLine2, address2SameLine, location, city, state, postalCode, country };
+    } else {
+        // Old format - use as-is for backward compatibility
+        return {
+            fullname: addressData.fullname || '',
+            addressLine1: addressData.address || '',
+            addressLine2: '',
+            address2SameLine: false,
+            location: addressData.cityStateZip || '',
+            city: '',
+            state: '',
+            postalCode: '',
+            country: ''
+        };
+    }
+}
+
+const MAX_SPREADSHEET_BYTES = 10 * 1024 * 1024;
+
+// True for Excel workbooks (.xlsx/.xls), judged by name or by the file's first bytes
+async function isSpreadsheetFile(file) {
+    if (/\.(xlsx|xlsm|xls)$/i.test(file.name)) return true;
+    const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+    const isZip = head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04;
+    const isOldExcel = head[0] === 0xd0 && head[1] === 0xcf && head[2] === 0x11 && head[3] === 0xe0;
+    return isZip || isOldExcel;
+}
+
+// Read the first sheet of an Excel workbook as rows of cell text
+function spreadsheetToRows(buffer) {
+    if (typeof XLSX === 'undefined') {
+        throw new Error('Excel support could not be loaded. Please save the file as CSV and try again.');
+    }
+    const workbook = XLSX.read(buffer, { type: 'array' });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    if (!sheet) return [];
+
+    // raw:false gives each cell as it is displayed in Excel (keeps formatted ZIP codes)
+    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '', blankrows: false });
+    return rows
+        .map(row => row.map(cell => String(cell).replace(/\s*[\r\n\t]+\s*/g, ' ').trim()))
+        .filter(row => row.some(value => value !== ''));
+}
+
+// Turn a Google Sheets link into the address Google serves that sheet from
+// as CSV. Returns null if the link is not a Google Sheets link.
+function googleSheetCsvUrl(link) {
+    let url;
+    try {
+        url = new URL(link.trim());
+    } catch (e) {
+        return null;
+    }
+    if (url.protocol !== 'https:' || url.hostname !== 'docs.google.com') return null;
+
+    // The tab that was open when the link was copied (…#gid=123 or …?gid=123)
+    const gid = ((url.search + '&' + url.hash).match(/[?&#]gid=(\d+)/) || [])[1];
+
+    // "Publish to web" links: /spreadsheets/d/e/<published id>/pubhtml
+    const published = url.pathname.match(/^\/spreadsheets\/d\/e\/([A-Za-z0-9_-]+)/);
+    if (published) {
+        return `https://docs.google.com/spreadsheets/d/e/${published[1]}/pub?output=csv` + (gid ? `&gid=${gid}&single=true` : '');
+    }
+
+    // Ordinary share links: /spreadsheets/d/<sheet id>/edit
+    const shared = url.pathname.match(/^\/spreadsheets\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]{20,})/);
+    if (!shared) return null;
+    return `https://docs.google.com/spreadsheets/d/${shared[1]}/export?format=csv` + (gid ? `&gid=${gid}` : '');
+}
+
+// Helper to get display text for an address (handles both old and new formats)
+function getAddressDisplayText(addr) {
+    const formatted = formatAddressForLabel(addr);
+    // "address" is returned as HTML (it may contain a <br>), so escape the parts
+    let addressDisplay = escapeHtml(formatted.addressLine1 || '');
+    if (formatted.addressLine2) {
+        if (formatted.address2SameLine) {
+            addressDisplay += ' ' + escapeHtml(formatted.addressLine2);
+        } else {
+            addressDisplay += '<br>' + escapeHtml(formatted.addressLine2);
+        }
+    }
+    return {
+        name: formatted.fullname,
+        address: addressDisplay,
+        location: formatted.location
+    };
+}

@@ -2371,7 +2371,9 @@ function findUnprintableCharacters(pdf, fontName, text) {
 // page is also recorded in it, so the on-screen preview can show the same layout.
 // The returned document has a fontNote property: a sentence to show the user
 // when some characters could not be handled ('' when all is well).
-async function generateLabelsPDF(addresses, drawOps = null) {
+// withIcon adds the icon, emoji or image chosen on the Return Address tab;
+// it is only meant for return labels.
+async function generateLabelsPDF(addresses, { drawOps = null, withIcon = false } = {}) {
     const template = TEMPLATES[currentTemplate];
     const { jsPDF } = window.jspdf;
 
@@ -2412,7 +2414,7 @@ async function generateLabelsPDF(addresses, drawOps = null) {
 
     // Get icon data URL if an icon is selected
     let iconDataUrl = null;
-    if (selectedIcon !== 'none') {
+    if (withIcon && selectedIcon !== 'none') {
         if (selectedIcon === 'custom' && customIconData) {
             iconDataUrl = customIconData;
         } else if (selectedIcon === 'emoji' && currentEmoji) {
@@ -2559,7 +2561,7 @@ async function downloadPdf() {
     showStatus(`Making a PDF of ${labelCount} label${labelCount !== 1 ? 's' : ''}...`, 'processing');
     button.disabled = true;
     try {
-        const pdf = await generateLabelsPDF(list);
+        const pdf = await generateLabelsPDF(list, { withIcon: source === 'return' && !isSample });
         const fileKind = isSample ? 'test-sheet' : (source === 'return' ? 'return-labels' : 'labels');
         pdf.save(`${currentTemplate}-${fileKind}.pdf`);
 
@@ -2657,7 +2659,7 @@ async function renderSheetPreview() {
 
     const ops = [];
     try {
-        await generateLabelsPDF(pageList, ops);
+        await generateLabelsPDF(pageList, { drawOps: ops, withIcon: source === 'return' && !showingSampleSheet(source) });
     } catch (error) {
         console.warn('Could not draw the sheet preview:', error);
         return;

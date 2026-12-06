@@ -14,7 +14,7 @@ A completely free, web-based tool to generate address labels for Avery and compa
   - Avery 5167/8167 - Return Address (80 per sheet!)
   - Avery 5161, 5163, 5164 - Various sizes
 - 📄 **Two Input Methods**
-  - Upload CSV/TSV files (drag & drop)
+  - Upload CSV, TSV or Excel (.xlsx/.xls) files (drag & drop)
   - Manual entry directly in the browser
 - 💾 **PDF Output** - Perfect for Google Docs, Word, and all platforms
 - 🔒 **100% Client-Side** - Your data never leaves your browser
@@ -25,7 +25,7 @@ A completely free, web-based tool to generate address labels for Avery and compa
 
 ### Method 1: Upload a File
 1. Select your label template from the dropdown
-2. Drag and drop your CSV/TSV file (or click to browse)
+2. Drag and drop your CSV, TSV or Excel file (or click to browse)
 3. Download the generated PDF
 4. Print at 100% scale
 
@@ -37,7 +37,7 @@ A completely free, web-based tool to generate address labels for Avery and compa
 
 ## File Format
 
-Your CSV or TSV file should have this format:
+Your CSV, TSV or Excel file should have this format (for Excel, the first sheet is read and its first row is the header):
 
 ```csv
 Fullname,Address,City State Zip Code
@@ -72,7 +72,7 @@ Built with:
 
 - Third-party libraries are pinned to exact versions and loaded with Subresource Integrity hashes, so a changed or tampered CDN file will not run:
   - jsPDF 4.2.1 (PDF generation)
-  - SheetJS 0.20.3 (example .xlsx download)
+  - SheetJS 0.20.3 (Excel upload and example .xlsx download)
   - emoji-picker-element 1.30.0 with emoji-picker-element-data 1.9.0
 - A Content-Security-Policy in `index.html` blocks inline scripts and any script, connection, or frame not listed there.
 - Text from uploaded files is escaped before it is shown on the page.

@@ -66,10 +66,10 @@
         <div id="uploadSection" class="input-section active">
             <div class="drop-zone" id="dropZone">
                 <div class="drop-zone-icon">📄</div>
-                <div class="drop-zone-text">Drag & drop your CSV/TSV file here</div>
+                <div class="drop-zone-text">Drag & drop your CSV, TSV or Excel file here</div>
                 <div class="drop-zone-hint">or click to browse</div>
             </div>
-            <input type="file" id="fileInput" class="file-input" accept=".csv,.tsv,.txt">
+            <input type="file" id="fileInput" class="file-input" accept=".csv,.tsv,.txt,.xlsx,.xls">
 
             <div class="format-info">
                 <h3>Expected File Format</h3>
@@ -77,12 +77,12 @@
                     <a href="#" class="download-example" data-click="downloadExampleCSV">📥 Download example.csv</a>
                     <a href="#" class="download-example" data-click="downloadExampleExcel">📊 Download example.xlsx</a>
                 </div>
-                <p style="margin-top: 15px;">Your CSV file can use either format:</p>
+                <p style="margin-top: 15px;">Your CSV or Excel file can use either format:</p>
                 <div class="format-example" style="font-size: 11px;" id="formatExample">
                     <!-- Content updated by JavaScript based on region -->
                 </div>
                 <p style="margin-top: 10px; font-size: 12px; color: #888;">
-                    💡 <strong>Tip:</strong> Download the Excel file, edit it with your addresses, then save as CSV to upload here.
+                    💡 <strong>Tip:</strong> Download the Excel file, edit it with your addresses, then upload it here. Only the first sheet is read.
                 </p>
             </div>
 

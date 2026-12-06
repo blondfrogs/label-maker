@@ -1949,11 +1949,56 @@ async function generateLabelsPDF(addresses) {
     return pdf;
 }
 
+const MAX_SPREADSHEET_BYTES = 10 * 1024 * 1024;
+
+// True for Excel workbooks (.xlsx/.xls), judged by name or by the file's first bytes
+async function isSpreadsheetFile(file) {
+    if (/\.(xlsx|xlsm|xls)$/i.test(file.name)) return true;
+    const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+    const isZip = head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04;
+    const isOldExcel = head[0] === 0xd0 && head[1] === 0xcf && head[2] === 0x11 && head[3] === 0xe0;
+    return isZip || isOldExcel;
+}
+
+// Convert the first sheet of an Excel workbook into tab-separated text,
+// which parseData() already understands.
+function spreadsheetToText(buffer) {
+    if (typeof XLSX === 'undefined') {
+        throw new Error('Excel support could not be loaded. Please save the file as CSV and try again.');
+    }
+    const workbook = XLSX.read(buffer, { type: 'array' });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    if (!sheet) return '';
+
+    // raw:false gives each cell as it is displayed in Excel (keeps formatted ZIP codes)
+    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '', blankrows: false });
+    if (rows.length === 0) return '';
+
+    const header = rows[0].map(cell => String(cell).toLowerCase());
+    return rows.map((row, rowIndex) => row.map((cell, col) => {
+        let text = String(cell).replace(/[\t\r\n]+/g, ' ').trim();
+        // Excel stores ZIP codes as numbers and drops leading zeros (02101 -> 2101)
+        if (rowIndex > 0 && (header[col] || '').includes('zip') && /^\d{3,4}$/.test(text)) {
+            text = text.padStart(5, '0');
+        }
+        return text;
+    }).join('\t')).join('\n');
+}
+
 async function handleFile(file) {
     showStatus('Processing file...', 'processing');
 
     try {
-        const content = await file.text();
+        let content;
+        if (await isSpreadsheetFile(file)) {
+            if (file.size > MAX_SPREADSHEET_BYTES) {
+                showStatus('That spreadsheet is too large. Please use a file under 10 MB.', 'error');
+                return;
+            }
+            content = spreadsheetToText(await file.arrayBuffer());
+        } else {
+            content = await file.text();
+        }
         const addresses = parseData(content);
 
         if (addresses.length === 0) {

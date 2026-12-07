@@ -1,12 +1,22 @@
 // Reading address data: CSV/TSV text, spreadsheets, Google Sheets links, column matching, and turning an address into label lines.
 
 // Split delimited text (CSV, TSV or semicolon-separated) into rows of cells.
-// Follows the usual CSV rules: fields may be wrapped in double quotes, a quoted
+// Follows the usual CSV rules: a field may be wrapped in double quotes, a quoted
 // field may contain the delimiter or line breaks, and "" inside quotes is a
-// literal quote. Line breaks inside a cell become spaces; blank rows are dropped.
+// literal quote. A quote only starts a quoted field at the beginning of a cell;
+// anywhere else (12" Pipe Rd) it is an ordinary character. Line breaks inside
+// a cell become spaces; blank rows are dropped.
 function parseDelimited(content) {
-    const text = content.replace(/^﻿/, '');
-    const delimiter = detectDelimiter(text);
+    const text = content.replace(/^\uFEFF/, '');
+    const rows = splitDelimited(text, true);
+    // A quote that is opened and never closed would swallow the rest of the
+    // file into one cell. In that case read the file again with quotes as text.
+    return rows === null ? splitDelimited(text, false) : rows;
+}
+
+// Returns null if honorQuotes is set and the text ends inside a quoted field
+function splitDelimited(text, honorQuotes) {
+    const delimiter = detectDelimiter(text, honorQuotes);
     const rows = [];
     let row = [];
     let cell = '';
@@ -35,7 +45,7 @@ function parseDelimited(content) {
             } else {
                 cell += char;
             }
-        } else if (char === '"') {
+        } else if (char === '"' && honorQuotes && cell.trim() === '') {
             inQuotes = true;
         } else if (char === delimiter) {
             endCell();
@@ -46,21 +56,33 @@ function parseDelimited(content) {
             cell += char;
         }
     }
+    if (inQuotes) return null;
     endRow();
     return rows;
 }
 
-// Pick the separator used most often in the first line (outside quotes)
-function detectDelimiter(text) {
+// Pick the separator used most often in the first line (outside quoted fields)
+function detectDelimiter(text, honorQuotes = true) {
     const counts = { '\t': 0, ',': 0, ';': 0 };
     let inQuotes = false;
+    let cellStart = true;
     for (let i = 0; i < text.length; i++) {
         const char = text[i];
-        if (char === '"') {
-            inQuotes = !inQuotes;
-        } else if (!inQuotes) {
-            if (char === '\n' || char === '\r') break;
-            if (char in counts) counts[char]++;
+        if (inQuotes) {
+            if (char === '"') {
+                if (text[i + 1] === '"') i++;
+                else inQuotes = false;
+            }
+        } else if (char === '"' && honorQuotes && cellStart) {
+            inQuotes = true;
+            cellStart = false;
+        } else if (char === '\n' || char === '\r') {
+            break;
+        } else if (char in counts) {
+            counts[char]++;
+            cellStart = true;
+        } else if (char !== ' ') {
+            cellStart = false;
         }
     }
     let best = ',';
@@ -178,12 +200,18 @@ function parseRows(rows, columnsOverride = null) {
         showStatus('Detected US format - automatically switched to Letter templates.', 'success');
     }
 
-    // Spreadsheets store ZIP codes as numbers and drop leading zeros (02101 -> 2101)
-    const dataRows = rows.slice(1).map(row => row.map((cell, col) =>
-        (headerParts[col] || '').includes('zip') && /^\d{3,4}$/.test(cell) ? cell.padStart(5, '0') : cell
-    ));
+    const dataRows = rows.slice(1);
 
     const columns = columnsOverride || resolveColumns(rows[0]).columns;
+
+    // Spreadsheets store ZIP codes as numbers and drop leading zeros (02101 ->
+    // 2101). Put them back, but only for US addresses in a column that is
+    // called a ZIP: other countries have real 3- and 4-digit postcodes.
+    const zipColumn = columns.postalCode !== undefined && (headerParts[columns.postalCode] || '').includes('zip');
+    const restoreZip = (postalCode, country) => {
+        const isUS = /^(|us|usa|u\.s\.|u\.s\.a\.|united states|united states of america)$/i.test(country.trim());
+        return zipColumn && currentRegion === 'US' && isUS && /^\d{3,4}$/.test(postalCode) ? postalCode.padStart(5, '0') : postalCode;
+    };
     const hasPlace = columns.city !== undefined || columns.cityState !== undefined || columns.postalCode !== undefined;
 
     return dataRows.map(row => {
@@ -216,7 +244,7 @@ function parseRows(rows, columnsOverride = null) {
             address2SameLine: false,
             city: get('city'),
             state: get('state'),
-            postalCode: get('postalCode'),
+            postalCode: restoreZip(get('postalCode'), get('country')),
             country: get('country')
         };
         // A combined "City State" column fills in whichever of the two has no column of its own

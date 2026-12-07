@@ -187,15 +187,16 @@ function forgetSavedData() {
     updateAddressesList();
     cancelPreview();
     clearReturnForm();
-    // The icon or image chosen for return labels goes too
-    selectIcon('none');
-    clearSavedReturnIcon();
+    // The icon or image chosen for return labels goes too, with its colour, size and position
+    resetReturnIcon();
     try {
         [STORAGE_KEY, UPLOAD_STORAGE_KEY, RETURN_STORAGE_KEY].forEach(key => localStorage.removeItem(key));
     } catch (e) {
         console.warn('Could not clear saved addresses:', e);
     }
     updateLabelPreview();
+    // Last, so that the refresh above does not save the icon settings again
+    clearSavedReturnIcon();
     showStatus('Saved addresses have been removed from this browser.', 'success');
 }
 
@@ -203,6 +204,9 @@ function switchTab(tab) {
     const sectionIds = { upload: 'uploadSection', manual: 'manualSection', return: 'returnSection' };
     const section = document.getElementById(sectionIds[tab]);
     if (!section || section.classList.contains('active')) return;
+
+    // An address being edited belongs to the tab being left
+    if (isEditing) cancelEdit();
 
     document.querySelectorAll('.tab-button').forEach(btn => {
         const isActive = btn.dataset.arg === tab;

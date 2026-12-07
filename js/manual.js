@@ -29,6 +29,7 @@ function loadAddressesFromStorage() {
 function clearAllAddresses() {
     if (manualAddresses.length === 0) return;
     if (confirm(`Are you sure you want to delete all ${manualAddresses.length} address${manualAddresses.length !== 1 ? 'es' : ''}? This cannot be undone.`)) {
+        if (isEditing) cancelEdit();
         manualAddresses = [];
         saveAddressesToStorage();
         updateAddressesList();
@@ -43,6 +44,8 @@ function updateAddressesList() {
 
     if (manualAddresses.length === 0) {
         section.classList.remove('active');
+        // The sheet preview and Download button must stop showing the old labels
+        scheduleSheetPreview();
         return;
     }
 
@@ -80,6 +83,9 @@ function updateManualStats() {
     if (fullSheetCheckbox && fullSheetCheckbox.checked && manualAddresses.length === 1) {
         labelCount = labelsPerPage - skipCount; // Full sheet minus skipped
     }
+
+    // Label printers print each address as many times as "Copies" says
+    labelCount *= getRollCopies();
 
     // Total positions needed = skipped + actual labels
     const totalPositions = skipCount + labelCount;
@@ -160,6 +166,8 @@ function editManualAddress(index) {
 }
 
 function deleteManualAddress(index) {
+    // An edit in progress would otherwise be saved over a different row
+    if (isEditing) cancelEdit();
     if (manualAddresses.length === 1) {
         if (confirm('This will remove the last address. Continue?')) {
             manualAddresses = [];

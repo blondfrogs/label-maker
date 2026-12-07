@@ -78,7 +78,7 @@ async function renderSheetPreview() {
 
     const ops = [];
     try {
-        await generateLabelsPDF(pageList, { drawOps: ops, withIcon: source === 'return' && !showingSampleSheet(source) });
+        await generateLabelsPDF(pageList, { drawOps: ops, withIcon: source === 'return' && !showingSampleSheet(source), fontFrom: list });
     } catch (error) {
         console.warn('Could not draw the sheet preview:', error);
         return;

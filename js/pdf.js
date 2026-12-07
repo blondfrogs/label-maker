@@ -1,7 +1,12 @@
 // Step 3: building the PDF (label layout, fonts) and downloading it.
 
+// Text is never made smaller than this (points), even on a tiny label
+const SMALLEST_FONT_SIZE = 4;
+
+// Draws one label. Returns false if the address has more lines than fit on
+// the label even at the smallest text size, so some were left off.
 function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = getSelectedFont()) {
-    if (!addressData) return;
+    if (!addressData) return true;
 
     const formatted = formatAddressForLabel(addressData);
     const iconPosition = getIconPosition();
@@ -40,6 +45,11 @@ function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = g
         }
         if (formatted.postalCode) {
             addressLines.push({ text: formatted.postalCode.toUpperCase(), isBold: false });
+        }
+        // Addresses loaded in the simple format have one combined "town and
+        // postcode" value instead of separate parts
+        if (!cityLine && !formatted.postalCode && formatted.location) {
+            addressLines.push({ text: formatted.location, isBold: false });
         }
         // Only show country if it's NOT United Kingdom (for international mail TO UK)
         if (formatted.country &&
@@ -202,12 +212,14 @@ function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = g
         }
     }
 
-    // Otherwise let long lines wrap and use the largest size that fits the height
+    // Otherwise let long lines wrap and use the largest size that fits the
+    // height. Rather than leave a line off, go below the usual minimum size,
+    // down to SMALLEST_FONT_SIZE.
     if (fontSize === null) {
         fontSize = baseFontSize;
         for (;;) {
             totalHeight = measure(fontSize).height;
-            if (totalHeight <= maxHeight || fontSize <= minFontSize) break;
+            if (totalHeight <= maxHeight || fontSize <= Math.min(minFontSize, SMALLEST_FONT_SIZE)) break;
             fontSize -= 0.5;
         }
     }
@@ -247,8 +259,13 @@ function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = g
         textStartX = x + Math.max(sidePadding, (template.width - blockWidth) / 2);
     }
 
+    let allLinesDrawn = true;
     for (const line of drawLines) {
-        if (currentY > y + template.height - padding) break;
+        if (currentY > y + template.height - padding) {
+            // Even the smallest text does not fit: the rest of the address is left off
+            allLinesDrawn = false;
+            break;
+        }
         pdf.setFont(fontFamily, line.isBold ? "bold" : "normal");
         pdf.setFontSize(line.isBold ? fontSize + 1 : fontSize);
         // 'center-lines' centres each line on its own
@@ -258,6 +275,7 @@ function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = g
         pdf.text(line.text, lineX, currentY);
         currentY += lineSpacing;
     }
+    return allLinesDrawn;
 }
 
 // The PDF's built-in fonts only cover Western European characters. When an
@@ -391,6 +409,7 @@ async function generateLabelsPDF(addresses, { drawOps = null, withIcon = false, 
         };
     }
 
+    let cutOffLabels = 0;
     const labelsPerPage = template.cols * template.rows;
     const totalPages = Math.ceil(addresses.length / labelsPerPage);
 
@@ -409,9 +428,15 @@ async function generateLabelsPDF(addresses, { drawOps = null, withIcon = false, 
                 const x = template.sideMargin + (col * template.hPitch);
                 const y = template.topMargin + (row * template.vPitch);
 
-                drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily);
+                if (drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily) === false) {
+                    cutOffLabels++;
+                }
             }
         }
+    }
+
+    if (cutOffLabels > 0) {
+        pdf.fontNote += ` Warning: ${cutOffLabels} label${cutOffLabels !== 1 ? 's have' : ' has'} more lines than fit on this label size, so the last line was left off. Choose a larger label or shorten the address.`;
     }
 
     return pdf;

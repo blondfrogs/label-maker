@@ -239,6 +239,7 @@ function setRegion(region) {
     updateSkipLabelsMax();
     updateSkipExample();
     updateTemplateKind();
+    updateLabelPreview();
     saveSettings();
 }
 

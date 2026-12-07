@@ -113,6 +113,7 @@ function updateManualFullSheetHint() {
 // Edit loads address into the form for modification
 function editManualAddress(index) {
     const addr = manualAddresses[index];
+    clearFieldErrors();
 
     // Set editing state
     isEditing = true;

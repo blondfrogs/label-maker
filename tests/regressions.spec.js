@@ -1,5 +1,5 @@
-// One test for each problem found by the code review of 6 December 2026.
-const { test, expect, csvFile, fillReturnAddress } = require('./helpers');
+// One test for each problem found by the two code reviews of 6 December 2026.
+const { test, expect, csvFile, fillReturnAddress, download } = require('./helpers');
 
 const CSV = 'Fullname,Address,City,State,Zip\nJohn Smith,123 Main St,New York,NY,10001\nJane Doe,456 Oak Ave,Boston,MA,02101\nAnn Lee,1 Elm St,Provo,UT,84601\n';
 const items = page => page.locator('#previewList .preview-item');
@@ -191,4 +191,147 @@ test('forgetting saved data leaves no trace of the icon settings', async ({ page
 
     await page.reload();
     expect(await page.evaluate(() => [selectedIcon, iconColor, iconSizeFactor])).toEqual(['none', '#000000', 1]);
+});
+
+// ---------- Second review ----------
+
+// Text lines the PDF code draws for the first address of a list
+const linesDrawn = (page, list) => page.evaluate(async list => {
+    const ops = [];
+    const pdf = await generateLabelsPDF(list || previewAddresses, { drawOps: ops });
+    return { text: ops.filter(op => op.type === 'text').map(op => op.text), note: pdf.fontNote };
+}, list);
+
+test('no line is left off a very short label', async ({ page }) => {
+    // Five lines (UK layout with a flat number) on a 0.75" tall label
+    await page.click('#regionUK');
+    await page.selectOption('#templateSelect', 'roll-dymo-30330');
+    const uk = [{ title: '', firstName: 'Emma', lastName: 'Williams', suffix: '', address1: '221B Baker Street', address2: 'Flat 2', address2SameLine: false, city: 'London', state: '', postalCode: 'NW1 6XE', country: '' }];
+    const result = await linesDrawn(page, uk);
+    expect(result.text).toEqual(['Emma Williams', '221B Baker Street', 'Flat 2', 'LONDON', 'NW1 6XE']);
+    expect(result.note).toBe('');
+
+    // When nothing can make it fit, the user is told instead of the line vanishing quietly
+    await page.selectOption('#templateSelect', 'roll-custom');
+    await page.fill('#rollWidth', '2');
+    await page.fill('#rollHeight', '0.5');
+    const many = [{ ...uk[0], address1: '1 A St', address2: 'Flat 2, Floor 3, Block C, The Very Long Named Building, Off Another Road, Near Somewhere Else Entirely', country: 'France' }];
+    const cramped = await linesDrawn(page, many);
+    expect(cramped.note).toContain('more lines than fit');
+});
+
+test.describe('second review, Google', () => {
+    test.use({ allowedExternal: ['https://docs.google.com/'] });
+
+    test('pressing Enter twice does not start two Google Sheet loads', async ({ page }) => {
+        let requests = 0;
+        await page.route('https://docs.google.com/**', async route => {
+            requests++;
+            await new Promise(resolve => setTimeout(resolve, 400));
+            route.fulfill({ status: 200, contentType: 'text/csv; charset=utf-8', headers: { 'access-control-allow-origin': '*' }, body: 'Fullname,Address,City,State,Zip\nJane Doe,456 Oak Ave,Boston,MA,02101\n' });
+        });
+        await page.fill('#sheetLinkInput', 'https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdEFG/edit');
+        await page.press('#sheetLinkInput', 'Enter');
+        await page.press('#sheetLinkInput', 'Enter');
+        await expect(items(page)).toHaveCount(1);
+        expect(requests).toBe(1);
+    });
+
+    test('a second load is possible once the first has finished', async ({ page }) => {
+        await page.route('https://docs.google.com/**', route => route.fulfill({ status: 200, contentType: 'text/csv; charset=utf-8', headers: { 'access-control-allow-origin': '*' }, body: 'Fullname,Address,City,State,Zip\nJane Doe,456 Oak Ave,Boston,MA,02101\n' }));
+        await page.fill('#sheetLinkInput', 'https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdEFG/edit');
+        await page.press('#sheetLinkInput', 'Enter');
+        await expect(items(page)).toHaveCount(1);
+        await expect(page.locator('#sheetLinkButton')).toBeEnabled();
+        await page.click('#sheetLinkButton');
+        await expect(page.locator('#status')).toContainText('Found 1 address');
+    });
+});
+
+test('a combined City State cell is only split where that is safe', async ({ page }) => {
+    const parsed = await page.evaluate(() => parseData(
+        'Name,Address,City/State,Zip\n' +
+        'Ann Lee,1 A St,Santa Fe,87501\n' +
+        'Bo Li,2 B St,Provo UT,84601\n' +
+        'Cy Ng,3 C St,"Salt Lake City, UT",84101').map(a => [a.city, a.state]));
+    expect(parsed).toEqual([['Santa Fe', ''], ['Provo', 'UT'], ['Salt Lake City', 'UT']]);
+});
+
+test('a City/State column next to a State column does not print the state twice', async ({ page }) => {
+    const printed = await page.evaluate(() => parseData(
+        'Name,Address,City/State,State,Zip\nAnn Lee,1 A St,"Austin, TX",TX,78701\nBo Li,2 B St,"Austin, Travis County",TX,78701').map(a => formatAddressForLabel(a).location));
+    expect(printed).toEqual(['Austin, TX 78701', 'Austin, Travis County, TX 78701']);
+});
+
+test('simple-format addresses print their town and postcode in UK mode', async ({ page }) => {
+    await page.click('#regionUK');
+    await page.setInputFiles('#fileInput', csvFile('Fullname,Address,City Postcode\nJames Smith,10 Downing Street,London SW1A 2AA\n'));
+    await expect(items(page)).toHaveCount(1);
+    expect((await linesDrawn(page)).text).toEqual(['James Smith', '10 Downing Street', 'London SW1A 2AA']);
+});
+
+test('an address with a one-word name can be edited and saved', async ({ page }) => {
+    await page.setInputFiles('#fileInput', csvFile('Name,Address,City,State,Zip\nCostco,1 Warehouse Way,Provo,UT,84601\n'));
+    await items(page).first().locator('.btn-edit').click();
+    await page.fill('#uploadEditAddress1', '2 Warehouse Way');
+    await page.click('#uploadFormButton');
+    await expect(page.locator('#status')).toContainText('Address updated');
+    await expect(items(page).first()).toContainText('2 Warehouse Way');
+
+    // With no name at all, both name boxes are asked for
+    await items(page).first().locator('.btn-edit').click();
+    await page.fill('#uploadEditFirst', '');
+    await page.fill('#uploadEditLast', '');
+    await page.click('#uploadFormButton');
+    await expect(page.locator('#uploadEditFirst')).toHaveClass(/field-error/);
+    await expect(page.locator('#uploadEditLast')).toHaveClass(/field-error/);
+});
+
+test('a file with no heading row keeps its first address', async ({ page }) => {
+    await page.setInputFiles('#fileInput', csvFile('John Smith,123 Main St,New York NY 10001\nJane Doe,456 Oak Ave,Boston MA 02101\n'));
+    await expect(items(page)).toHaveCount(2);
+    await expect(items(page).first()).toContainText('John Smith');
+    await expect(page.locator('#status')).toContainText('no heading row');
+    await expect(page.locator('#columnMap-fullname')).toHaveValue('0');
+    await expect(page.locator('#columnMap-fullname option').nth(1)).toHaveText('A: Column A');
+
+    // A file with headings the app does not know is still treated as having headings
+    await page.setInputFiles('#fileInput', csvFile('Who,Where,Place\nJohn Smith,123 Main St,New York NY 10001\n'));
+    await expect(items(page)).toHaveCount(1);
+    await expect(page.locator('#status')).not.toContainText('no heading row');
+});
+
+test('switching paper size resizes the return label preview', async ({ page }) => {
+    await fillReturnAddress(page);
+    const size = () => page.evaluate(() => { const box = document.getElementById('labelPreview').getBoundingClientRect(); return Math.round(box.height); });
+    const letter = await size();
+    await page.click('#regionUK');
+    await expect.poll(size).toBeGreaterThan(letter + 20); // J8160 is 1.5" tall, 8160 is 1"
+});
+
+test('column choices that match nothing reset the counts', async ({ page }) => {
+    await page.setInputFiles('#fileInput', csvFile(CSV));
+    await expect(page.locator('#previewCount')).toHaveText('3 labels');
+    await page.click('#columnMap > summary');
+    for (const field of ['fullname', 'address1', 'city', 'state', 'postalCode']) await page.selectOption('#columnMap-' + field, '');
+    await expect(items(page)).toHaveCount(0);
+    await expect(page.locator('#previewCount')).toHaveText('0 labels');
+    await expect(page.locator('#previewPages')).toHaveText('0 pages');
+});
+
+test('missing-field highlights are cleared when the form is cancelled or reused', async ({ page }) => {
+    await page.click('#tab-manual');
+    await page.click('#manualFormButton');
+    await expect(page.locator('#manualSection .field-error')).toHaveCount(5);
+    await page.click('#manualClearButton');
+    await expect(page.locator('#manualSection .field-error')).toHaveCount(0);
+
+    await page.click('#tab-upload');
+    await page.setInputFiles('#fileInput', csvFile('First Name,Last Name,Address 1,City,State,Zip\nAnn,Lee,1 Elm St,Provo,UT,\nBo,Li,2 Oak St,Ogden,UT,84401\n'));
+    await items(page).nth(0).locator('.btn-edit').click();
+    await page.click('#uploadFormButton');
+    await expect(page.locator('#uploadEditPostalCode')).toHaveClass(/field-error/);
+    await items(page).nth(1).locator('.btn-edit').click();
+    await expect(page.locator('#uploadEditPostalCode')).toHaveValue('84401');
+    await expect(page.locator('#uploadEditForm .field-error')).toHaveCount(0);
 });

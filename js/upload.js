@@ -198,7 +198,8 @@ function applyColumnMap() {
 }
 
 // Show the addresses in rows that came from a file or a Google Sheet
-function useLoadedRows(rows, source) {
+function useLoadedRows(loadedRows, source) {
+    const { rows, added: headingsAdded } = ensureHeaderRow(loadedRows);
     const addresses = parseRows(rows);
     if (addresses.length === 0) {
         showStatus(`No valid addresses found in ${source}. Please check the format.`, 'error');
@@ -223,6 +224,9 @@ function useLoadedRows(rows, source) {
     if (duplicateCount > 0) {
         message += ` ${duplicateCount} ${duplicateCount === 1 ? 'is a duplicate' : 'are duplicates'}.`;
     }
+    if (headingsAdded) {
+        message += ' Your file has no heading row, so the first row was read as an address.';
+    }
     showStatus(message, 'success');
 }
 
@@ -230,6 +234,9 @@ function useLoadedRows(rows, source) {
 async function loadSheetLink() {
     const input = document.getElementById('sheetLinkInput');
     const button = document.getElementById('sheetLinkButton');
+    // One load at a time: pressing Enter again must not start a second one
+    // whose answer could arrive later and replace the newer sheet
+    if (button.disabled) return;
     const csvUrl = googleSheetCsvUrl(input.value);
     if (!csvUrl) {
         showStatus('That does not look like a Google Sheets link. It should start with https://docs.google.com/spreadsheets/', 'error');
@@ -328,6 +335,7 @@ function renderUploadPreviewList() {
 
 function editUploadAddress(index) {
     const addr = previewAddresses[index];
+    clearFieldErrors();
 
     // Set editing state
     isEditing = true;
@@ -444,7 +452,12 @@ function updateUploadFullSheetHint() {
 
 function updateUploadPreviewStats() {
     scheduleSheetPreview();
-    if (previewAddresses.length === 0) return;
+    if (previewAddresses.length === 0) {
+        // Nothing to count (the list was cleared, or the column choices match no rows)
+        document.getElementById('previewCount').textContent = '0 labels';
+        document.getElementById('previewPages').textContent = '0 pages';
+        return;
+    }
 
     const template = TEMPLATES[currentTemplate];
     if (!template) return;

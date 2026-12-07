@@ -82,7 +82,10 @@ function saveAddress() {
     const country = document.getElementById(prefix + 'Country').value.trim();
 
     // Validate required fields - State/County is optional (supports international addresses)
-    if (!checkRequiredFields(['First', 'Last', 'Address1', 'City', 'PostalCode'].map(name => prefix + name))) {
+    // One name is enough ("Costco", "The Smiths"): only ask for both when both are empty
+    const required = firstName || lastName ? ['Address1', 'City', 'PostalCode'] : ['First', 'Last', 'Address1', 'City', 'PostalCode'];
+    clearFieldErrors();
+    if (!checkRequiredFields(required.map(name => prefix + name))) {
         return;
     }
 
@@ -118,7 +121,14 @@ function saveAddress() {
     cancelEdit();
 }
 
+// Remove the "missing" highlight from every field of the add and edit forms
+function clearFieldErrors() {
+    document.querySelectorAll('#manualSection .field-error, #uploadEditForm .field-error').forEach(input => setFieldError(input, false));
+}
+
 function cancelEdit() {
+    clearFieldErrors();
+
     // Reset editing state
     isEditing = false;
     editingIndex = -1;

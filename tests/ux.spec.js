@@ -135,12 +135,13 @@ test('empty required fields are highlighted instead of a pop-up', async ({ page 
     await page.fill('#manualFirst', 'Ann');
     await page.click('#manualFormButton');
     await expect(page.locator('#status')).toContainText('highlighted fields');
-    await expect(page.locator('#manualLast')).toHaveClass(/field-error/);
-    await expect(page.locator('#manualLast')).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.locator('#manualLast')).toBeFocused();
+    await expect(page.locator('#manualAddress1')).toHaveClass(/field-error/);
+    await expect(page.locator('#manualAddress1')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#manualAddress1')).toBeFocused();
     await expect(page.locator('#manualFirst')).not.toHaveClass(/field-error/);
-    await page.fill('#manualLast', 'Lee');
-    await expect(page.locator('#manualLast')).not.toHaveClass(/field-error/);
+    await expect(page.locator('#manualLast')).not.toHaveClass(/field-error/); // one name is enough
+    await page.fill('#manualAddress1', '1 Elm St');
+    await expect(page.locator('#manualAddress1')).not.toHaveClass(/field-error/);
 
     await page.click('#tab-return');
     await page.click('#downloadButton');

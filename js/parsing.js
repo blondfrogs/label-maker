@@ -164,13 +164,37 @@ function resolveColumns(headerRow) {
 function splitCityState(value) {
     const comma = value.lastIndexOf(',');
     if (comma > 0) return [value.slice(0, comma).trim(), value.slice(comma + 1).trim()];
-    const match = value.match(/^(.+)\s+([A-Za-z]{2})$/);
+    // Capitals only, so that "Santa Fe" is not read as the city "Santa" in "Fe"
+    const match = value.match(/^(.+)\s+([A-Z]{2})$/);
     if (match) return [match[1].trim(), match[2]];
     return [value, ''];
 }
 
+// True if a row reads like an address rather than a row of headings: it has
+// a US ZIP code, a UK postcode or a house number in it.
+function looksLikeAddressRow(row) {
+    return row.some(cell =>
+        /(^|\s)\d{5}(-\d{4})?$/.test(cell) ||
+        /(^|\s)[A-Za-z]{1,2}\d[A-Za-z\d]?\s*\d[A-Za-z]{2}$/.test(cell) ||
+        /^\d+[A-Za-z]?\s+[A-Za-z]/.test(cell)
+    );
+}
+
+// A file with no heading row would lose its first address, because the first
+// row is always taken as headings. When the first row is not recognised as
+// headings and reads like an address, put a row of stand-in headings above it.
+// Returns the rows to use and whether headings were added.
+function ensureHeaderRow(rows) {
+    if (rows.length === 0 || !resolveColumns(rows[0]).guessed || !looksLikeAddressRow(rows[0])) {
+        return { rows, added: false };
+    }
+    const width = Math.max(...rows.map(row => row.length));
+    const headings = Array.from({ length: width }, (_, index) => 'Column ' + (index < 26 ? String.fromCharCode(65 + index) : index + 1));
+    return { rows: [headings, ...rows], added: true };
+}
+
 function parseData(content) {
-    return parseRows(parseDelimited(content));
+    return parseRows(ensureHeaderRow(parseDelimited(content)).rows);
 }
 
 // Turn rows of cells (first row = headings) into address objects.
@@ -254,7 +278,9 @@ function parseRows(rows, columnsOverride = null) {
                 address.city = city;
                 address.state = state;
             } else if (!address.city) {
-                address.city = get('cityState');
+                // There is a separate State column too. If the combined cell
+                // repeats that state ("Austin, TX" next to "TX"), keep only the city.
+                address.city = state && state.toLowerCase() === address.state.toLowerCase() ? city : get('cityState');
             }
         }
         const hasContent = Object.values(address).some(value => value !== '' && value !== false);

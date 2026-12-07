@@ -28,6 +28,16 @@ function setupAddress2Listeners() {
     }
 }
 
+// Addresses read back from the browser's storage: anything that is not a
+// list of addresses (damaged, or written by something else) is dropped, so
+// it cannot break the page on every visit.
+function cleanStoredAddresses(value) {
+    if (!Array.isArray(value)) return [];
+    return value.filter(address =>
+        address && typeof address === 'object' && !Array.isArray(address) &&
+        Object.values(address).every(part => typeof part === 'string' || typeof part === 'boolean'));
+}
+
 // One row of a review list (uploaded or manual addresses)
 // duplicateOf is the index of an earlier, identical address (undefined if there is none)
 function addressItemHtml(address, index, idPrefix, kind, duplicateOf) {
@@ -208,6 +218,7 @@ function downloadAddressesCSV(addresses, filename) {
         } else {
             // Old format - convert to new header format as best we can
             const nameParts = (addr.fullname || '').split(' ');
+            const place = splitCityStateZip(addr.cityStateZip);
             return [
                 '', // title
                 escapeCsvField(nameParts[0] || ''),
@@ -215,9 +226,9 @@ function downloadAddressesCSV(addresses, filename) {
                 '', // suffix
                 escapeCsvField(addr.address),
                 '', // address2
-                escapeCsvField(addr.cityStateZip),
-                '', // state
-                '', // postal code
+                escapeCsvField(place.city),
+                escapeCsvField(place.state),
+                escapeCsvField(place.postalCode),
                 ''  // country
             ].join(',');
         }

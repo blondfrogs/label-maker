@@ -3,69 +3,50 @@
 // Text is never made smaller than this (points), even on a tiny label
 const SMALLEST_FONT_SIZE = 4;
 
+// The lines printed for an address, top to bottom: [{ text, isBold }].
+// Empty lines are left out.
+function getLabelLines(addressData) {
+    const formatted = formatAddressForLabel(addressData);
+    const lines = [{ text: formatted.fullname, isBold: true }];
+
+    if (formatted.address2SameLine && formatted.addressLine2) {
+        lines.push({ text: formatted.addressLine1 + ' ' + formatted.addressLine2, isBold: false });
+    } else {
+        lines.push({ text: formatted.addressLine1, isBold: false });
+        lines.push({ text: formatted.addressLine2, isBold: false });
+    }
+
+    if (currentRegion === 'UK') {
+        // Royal Mail: POST TOWN in capitals (the county is optional), then the
+        // POSTCODE on a line of its own
+        let townLine = formatted.city.toUpperCase();
+        if (formatted.state) townLine += (townLine ? ', ' : '') + formatted.state;
+        lines.push({ text: townLine, isBold: false });
+        lines.push({ text: formatted.postalCode.toUpperCase(), isBold: false });
+        // Addresses loaded in the simple format have one combined "town and
+        // postcode" value instead of separate parts
+        if (!townLine && !formatted.postalCode) lines.push({ text: formatted.cityLine, isBold: false });
+    } else {
+        // USPS: City, State ZIP on one line
+        lines.push({ text: formatted.cityLine, isBold: false });
+    }
+
+    // Mail going abroad: the country in capitals on the last line, by itself
+    if (!isDomesticCountry(formatted.country)) {
+        lines.push({ text: formatted.country.toUpperCase(), isBold: false });
+    }
+
+    return lines.filter(line => line.text && line.text.trim());
+}
+
 // Draws one label. Returns false if the address has more lines than fit on
 // the label even at the smallest text size, so some were left off.
 function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = getSelectedFont()) {
     if (!addressData) return true;
 
-    const formatted = formatAddressForLabel(addressData);
     const iconPosition = getIconPosition();
     const hasIcon = iconDataUrl && selectedIcon !== 'none';
-
-    // Build all address lines
-    const addressLines = [];
-    addressLines.push({ text: formatted.fullname, isBold: true });
-
-    if (formatted.address2SameLine && formatted.addressLine2) {
-        addressLines.push({ text: formatted.addressLine1 + ' ' + formatted.addressLine2, isBold: false });
-    } else {
-        addressLines.push({ text: formatted.addressLine1, isBold: false });
-        if (formatted.addressLine2) {
-            addressLines.push({ text: formatted.addressLine2, isBold: false });
-        }
-    }
-
-    // For UK/international: City and Postcode on separate lines per Royal Mail guidelines
-    // For US: City, State ZIP on one line per USPS guidelines
-    if (currentRegion === 'UK') {
-        // UK format per Royal Mail:
-        // - POST TOWN (uppercase) - county is optional but can be included
-        // - POSTCODE (uppercase, on its own line)
-        // - COUNTRY (uppercase, only if international)
-        let cityLine = '';
-        if (formatted.city) {
-            cityLine = formatted.city.toUpperCase();
-        }
-        // Add county/region if provided (Royal Mail says optional but some prefer it)
-        if (formatted.state) {
-            cityLine += (cityLine ? ', ' : '') + formatted.state;
-        }
-        if (cityLine) {
-            addressLines.push({ text: cityLine, isBold: false });
-        }
-        if (formatted.postalCode) {
-            addressLines.push({ text: formatted.postalCode.toUpperCase(), isBold: false });
-        }
-        // Addresses loaded in the simple format have one combined "town and
-        // postcode" value instead of separate parts
-        if (!cityLine && !formatted.postalCode && formatted.location) {
-            addressLines.push({ text: formatted.location, isBold: false });
-        }
-        // Only show country if it's NOT United Kingdom (for international mail TO UK)
-        if (formatted.country &&
-            formatted.country.toUpperCase() !== 'UNITED KINGDOM' &&
-            formatted.country.toUpperCase() !== 'UK' &&
-            formatted.country.toUpperCase() !== 'GB' &&
-            formatted.country.toUpperCase() !== 'GREAT BRITAIN') {
-            addressLines.push({ text: formatted.country.toUpperCase(), isBold: false });
-        }
-    } else {
-        // US format per USPS: CITY, STATE ZIP on one line
-        addressLines.push({ text: formatted.location, isBold: false });
-    }
-
-    // Filter out empty lines
-    const filteredLines = addressLines.filter(line => line.text && line.text.trim());
+    const filteredLines = getLabelLines(addressData);
 
     // Base font sizes based on label size
     let baseFontSize, minFontSize, lineSpacingRatio, startPadding;
@@ -181,7 +162,11 @@ function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = g
         textMaxWidth = template.width - (sidePadding * 2);
     }
 
-    const maxHeight = template.height - (padding * 2) - startPadding;
+    // Room for the text: the label less its margins, or what is left under an
+    // icon that sits in the middle at the top
+    const maxHeight = textStartY !== null
+        ? Math.max(0, y + template.height - padding - textStartY)
+        : template.height - (padding * 2) - startPadding;
 
     // Size of the text block at a font size, wrapping exactly as it will be drawn
     // (the bold name line is drawn one point larger than the rest)
@@ -238,7 +223,7 @@ function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = g
     // Calculate vertical center position for text block
     // totalHeight already calculated in the font-fitting loop above
     const textBlockTop = y + (template.height - totalHeight) / 2;
-    let currentY = textStartY !== null ? textStartY : textBlockTop + lineSpacing * 0.85;
+    let currentY = (textStartY !== null ? textStartY : textBlockTop) + lineSpacing * 0.85;
 
     // The lines as they will be drawn, with their widths
     const drawLines = [];

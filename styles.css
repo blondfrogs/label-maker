@@ -2412,3 +2412,16 @@ body.roll-template .full-sheet-option {
     margin-left: 2px;
     font-size: inherit;
 }
+
+/* Icon size slider */
+#iconSizeSlider {
+    width: 160px;
+    vertical-align: middle;
+}
+
+.icon-size-value {
+    display: inline-block;
+    min-width: 44px;
+    font-size: 13px;
+    color: #666;
+}

@@ -24,6 +24,23 @@ const iconPixel = (page, x, y) => page.evaluate(async ([px, py]) => {
     return { size: img.naturalWidth, rgba: Array.from(ctx.getImageData(Math.floor(px * img.naturalWidth), Math.floor(py * img.naturalHeight), 1, 1).data) };
 }, [x, y]);
 
+// Where the PDF code puts the icon and text on the first label, in inches from that label's top left corner
+const iconLayout = page => page.evaluate(async () => {
+    const t = TEMPLATES[currentTemplate];
+    const round = value => Math.round(value * 1000) / 1000;
+    const ops = [];
+    await generateLabelsPDF([getReturnAddressFromForm()], { drawOps: ops, withIcon: true });
+    const place = op => ({ x: round(op.x - t.sideMargin), y: round(op.y - t.topMargin), width: round(op.width), height: round(op.height || 0) });
+    return { label: { width: t.width, height: t.height }, images: ops.filter(op => op.type === 'image').map(place), text: ops.filter(op => op.type === 'text').map(place) };
+});
+
+// The same icon as the single-label preview shows it, converted to inches
+const previewIconBox = page => page.evaluate(() => {
+    const round = value => Math.round(value * 1000) / 1000;
+    const icon = document.getElementById('previewIcon');
+    return { x: round(parseFloat(icon.style.left) / 96), y: round(parseFloat(icon.style.top) / 96), width: round(parseFloat(icon.style.width) / 96), height: round(parseFloat(icon.style.height) / 96) };
+});
+
 test('preset icon and colour appear in the preview and the PDF', async ({ page }) => {
     await fillReturnAddress(page);
     await openIconOptions(page);
@@ -48,7 +65,7 @@ test('uploading an SVG shows it in the preview straight away', async ({ page }) 
     await expect(page.locator('#previewIconContent img')).toBeVisible();
     await expect(page.locator('#customIconName')).toHaveText('dot.svg');
     const pixel = await iconPixel(page, 0.5, 0.5);
-    expect(pixel.size).toBe(400);
+    expect(pixel.size).toBe(600);
     expect(pixel.rgba).toEqual([255, 0, 0, 255]);
     expect(await page.evaluate(() => window.__xss)).toBeUndefined();
 
@@ -61,9 +78,16 @@ test('uploading a PNG keeps its proportions', async ({ page }) => {
     await openIconOptions(page);
     await page.setInputFiles('#customIconInput', { name: 'logo.png', mimeType: 'image/png', buffer: await redPng(page) });
     await expect(page.locator('#previewIconContent img')).toBeVisible();
-    // A 2:1 image is centred with transparent bands above and below
+    // A 2:1 image stays 2:1: no square box with empty bands around it
     expect((await iconPixel(page, 0.5, 0.5)).rgba).toEqual([255, 0, 0, 255]);
-    expect((await iconPixel(page, 0.5, 0.1)).rgba[3]).toBe(0);
+    expect((await iconPixel(page, 0.5, 0.05)).rgba).toEqual([255, 0, 0, 255]);
+    const shape = await page.evaluate(() => {
+        const img = document.querySelector('#previewIconContent img');
+        const box = document.getElementById('previewIcon').getBoundingClientRect();
+        return [img.naturalWidth / img.naturalHeight, Math.round(box.width / box.height * 100) / 100];
+    });
+    expect(shape).toEqual([2, 2]);
+    expect((await iconLayout(page)).images.every(image => Math.abs(image.width / image.height - 2) < 0.01)).toBe(true);
     const pdf = await download(page, '#downloadButton');
     expect(pdf.data.subarray(0, 5).toString()).toBe('%PDF-');
 });
@@ -162,4 +186,119 @@ test('an icon chosen for return labels is not printed on other labels', async ({
     expect(await previewImages()).toBe(0);
     const uploadPdf = await download(page, '#downloadButton');
     expect(uploadPdf.data.length).toBe((await sizes()).without);
+});
+
+test('the icon is printed where the preview shows it, centred beside the text with a gap', async ({ page }) => {
+    await fillReturnAddress(page);
+    await openIconOptions(page);
+    await page.click('.icon-option[data-icon="star"]');
+
+    for (const side of ['left', 'right']) {
+        await page.selectOption('#iconPosition', side);
+        const layout = await iconLayout(page);
+        const icon = layout.images[0];
+        const preview = await previewIconBox(page);
+        // Same place and size as the preview
+        for (const key of ['x', 'y', 'width', 'height']) expect(Math.abs(icon[key] - preview[key]), `${side} ${key}`).toBeLessThan(0.006);
+        // Vertically centred on the label
+        expect(Math.abs(icon.y + icon.height / 2 - layout.label.height / 2), side).toBeLessThan(0.002);
+        // A gap between icon and text, on whichever side the icon is
+        const gaps = layout.text.map(line => (side === 'left' ? line.x - (icon.x + icon.width) : icon.x - (line.x + line.width)));
+        expect(Math.min(...gaps), side).toBeGreaterThanOrEqual(0.08);
+    }
+});
+
+test('the size slider makes the icon bigger, within limits', async ({ page }) => {
+    await fillReturnAddress(page);
+    await openIconOptions(page);
+    await page.click('.icon-option[data-icon="star"]');
+    const normal = (await iconLayout(page)).images[0];
+
+    await page.fill('#iconSizeSlider', '150');
+    await expect(page.locator('#iconSizeValue')).toHaveText('150%');
+    const bigger = (await iconLayout(page)).images[0];
+    expect(bigger.width).toBeCloseTo(normal.width * 1.5, 2);
+    expect((await previewIconBox(page)).width).toBeCloseTo(bigger.width, 2);
+
+    // At the largest setting it still fits inside the label and leaves room for the text
+    await page.fill('#iconSizeSlider', '250');
+    const layout = await iconLayout(page);
+    const largest = layout.images[0];
+    expect(largest.height).toBeLessThanOrEqual(layout.label.height - 0.12 + 0.001);
+    expect(largest.width).toBeLessThanOrEqual(layout.label.width * 0.45 + 0.001);
+    expect(largest.y).toBeGreaterThanOrEqual(0.06 - 0.001);
+    expect(layout.text.every(line => line.x + line.width <= layout.label.width - 0.12)).toBe(true);
+
+    await page.fill('#iconSizeSlider', '50');
+    expect((await iconLayout(page)).images[0].width).toBeCloseTo(normal.width * 0.5, 2);
+});
+
+test('the icon, its colour, size and position are remembered between visits', async ({ page }) => {
+    await fillReturnAddress(page);
+    await download(page, '#downloadButton'); // saves the return address
+    await openIconOptions(page);
+    await page.click('.icon-option[data-icon="heart"]');
+    await page.click('[data-click="pickIconColor"][data-arg="#c41e3a"]');
+    await page.fill('#iconSizeSlider', '130');
+    await page.selectOption('#iconPosition', 'right');
+    const before = await iconLayout(page);
+    await page.waitForTimeout(500); // the save is slightly delayed
+
+    await page.reload();
+    await page.click('#tab-return');
+    await expect(page.locator('#previewIcon')).toBeVisible();
+    await expect(page.locator('#previewIconContent path')).toHaveAttribute('fill', '#c41e3a');
+    await expect(page.locator('.icon-option[data-icon="heart"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#iconSizeSlider')).toHaveValue('130');
+    await expect(page.locator('#iconPosition')).toHaveValue('right');
+    expect((await iconLayout(page)).images).toEqual(before.images);
+});
+
+test('an uploaded image and a dragged position are remembered, and forgetting removes them', async ({ page }) => {
+    await fillReturnAddress(page);
+    await download(page, '#downloadButton');
+    await openIconOptions(page);
+    await page.setInputFiles('#customIconInput', { name: 'logo.png', mimeType: 'image/png', buffer: await redPng(page) });
+    await expect(page.locator('#previewIconContent img')).toBeVisible();
+
+    // Drag the image towards the top right corner
+    await page.locator('#labelPreview').scrollIntoViewIfNeeded();
+    const box = await page.locator('#previewIcon').boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 150, box.y - 20, { steps: 5 });
+    await page.mouse.up();
+    const before = await iconLayout(page);
+    expect(before.images[0].x).toBeGreaterThan(1);
+    await page.waitForTimeout(500);
+
+    await page.reload();
+    await page.click('#tab-return');
+    await expect(page.locator('#previewIconContent img')).toBeVisible();
+    await expect(page.locator('#customIconName')).toHaveText('logo.png');
+    expect((await iconLayout(page)).images).toEqual(before.images);
+
+    page.once('dialog', dialog => dialog.accept());
+    await page.click('[data-click="forgetSavedData"]');
+    await expect(page.locator('#status')).toContainText('removed from this browser');
+    await page.waitForTimeout(500);
+    // Nothing of the image is left in storage (only "no icon" defaults may be saved again)
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('labelMakerReturnIcon') || '{"icon":"none","image":null}'));
+    expect([stored.icon, stored.image]).toEqual(['none', null]);
+    await page.reload();
+    await page.click('#tab-return');
+    await expect(page.locator('#previewIcon')).toBeHidden();
+});
+
+test('an emoji is remembered, and a damaged saved icon is ignored', async ({ page }) => {
+    await fillReturnAddress(page);
+    await openIconOptions(page);
+    await page.evaluate(() => selectEmoji('🎄'));
+    await page.waitForTimeout(500);
+    await page.reload();
+    expect(await page.evaluate(() => [selectedIcon, currentEmoji])).toEqual(['emoji', '🎄']);
+
+    await page.evaluate(() => localStorage.setItem('labelMakerReturnIcon', JSON.stringify({ icon: 'custom', image: 'javascript:alert(1)', color: 'red', size: 99, x: 7, customPosition: true })));
+    await page.reload();
+    expect(await page.evaluate(() => [selectedIcon, customIconData, iconColor, iconSizeFactor, useCustomIconPosition])).toEqual(['none', null, '#000000', 1, false]);
 });

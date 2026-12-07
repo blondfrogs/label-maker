@@ -104,9 +104,11 @@ function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = g
     // Gap at the left and right edges
     const sidePadding = LABEL_SIDE_PADDING;
 
-    // Calculate icon size based on label height (icon is square)
-    const iconSize = hasIcon ? Math.min(template.height * 0.6, template.width * 0.2, 0.5) : 0;
-    // Convert pixel padding to inches (96 pixels per inch in preview)
+    // Icon box: square for preset icons and emoji, the image's own shape for an upload
+    const iconBox = hasIcon ? getIconBoxSize(template) : { width: 0, height: 0 };
+    const iconW = iconBox.width;
+    const iconH = iconBox.height;
+    // Gap between icon and text (kept in preview pixels, 96 per inch)
     const iconPadding = hasIcon ? (iconTextPadding / PREVIEW_SCALE) : 0;
 
     // Adjust text area for icon
@@ -117,16 +119,16 @@ function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = g
 
     if (hasIcon && useCustomIconPosition) {
         // Custom position - icon placed at user-specified location
-        iconX = x + (iconPosX * template.width) - (iconSize / 2);
-        iconY = y + (iconPosY * template.height) - (iconSize / 2);
+        iconX = x + (iconPosX * template.width) - (iconW / 2);
+        iconY = y + (iconPosY * template.height) - (iconH / 2);
 
         // Constrain to label bounds
-        iconX = Math.max(x + sidePadding, Math.min(x + template.width - sidePadding - iconSize, iconX));
-        iconY = Math.max(y + padding, Math.min(y + template.height - padding - iconSize, iconY));
+        iconX = Math.max(x + sidePadding, Math.min(x + template.width - sidePadding - iconW, iconX));
+        iconY = Math.max(y + padding, Math.min(y + template.height - padding - iconH, iconY));
 
         // Determine if icon is on left or right half to adjust text
-        const iconCenterX = iconX + iconSize / 2;
-        const iconCenterY = iconY + iconSize / 2;
+        const iconCenterX = iconX + iconW / 2;
+        const iconCenterY = iconY + iconH / 2;
         const labelCenterX = x + template.width / 2;
         const labelCenterY = y + template.height / 2;
 
@@ -140,13 +142,13 @@ function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = g
             textMaxWidth = template.width - (sidePadding * 2);
             if (iconCenterY < labelCenterY) {
                 // Icon in top half, text starts below icon
-                textStartY = iconY + iconSize + iconPadding;
+                textStartY = iconY + iconH + iconPadding;
             }
             // If icon in bottom half, text starts at normal position (top)
         } else if (iconCenterX < labelCenterX) {
             // Icon is on left side
-            textStartX = iconX + iconSize + iconPadding;
-            textMaxWidth = template.width - sidePadding - (iconX - x) - iconSize - iconPadding;
+            textStartX = iconX + iconW + iconPadding;
+            textMaxWidth = template.width - sidePadding - (iconX - x) - iconW - iconPadding;
         } else {
             // Icon is on right side
             textStartX = x + sidePadding;
@@ -155,15 +157,15 @@ function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = g
     } else if (hasIcon && iconPosition === 'left') {
         iconX = x + sidePadding;
         // Center icon vertically within the label
-        iconY = y + (template.height / 2) - iconSize;
-        textStartX = x + sidePadding + iconSize + iconPadding;
-        textMaxWidth = template.width - (sidePadding * 2) - iconSize - iconPadding;
+        iconY = y + (template.height - iconH) / 2;
+        textStartX = x + sidePadding + iconW + iconPadding;
+        textMaxWidth = template.width - (sidePadding * 2) - iconW - iconPadding;
     } else if (hasIcon && iconPosition === 'right') {
         textStartX = x + sidePadding;
-        textMaxWidth = template.width - (sidePadding * 2) - iconSize - iconPadding;
-        iconX = x + template.width - sidePadding - iconSize;
+        textMaxWidth = template.width - (sidePadding * 2) - iconW - iconPadding;
+        iconX = x + template.width - sidePadding - iconW;
         // Center icon vertically within the label
-        iconY = y + (template.height / 2) - iconSize;
+        iconY = y + (template.height - iconH) / 2;
     } else {
         textStartX = x + sidePadding;
         textMaxWidth = template.width - (sidePadding * 2);
@@ -213,7 +215,7 @@ function drawLabel(pdf, addressData, x, y, template, iconDataUrl, fontFamily = g
     // Draw icon if present
     if (hasIcon && iconDataUrl && iconX !== undefined && iconY !== undefined) {
         try {
-            pdf.addImage(iconDataUrl, 'PNG', iconX, iconY, iconSize, iconSize);
+            pdf.addImage(iconDataUrl, 'PNG', iconX, iconY, iconW, iconH);
         } catch (e) {
             console.warn('Could not add icon to PDF:', e);
         }

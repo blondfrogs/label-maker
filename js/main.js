@@ -66,7 +66,8 @@ const CHANGE_ACTIONS = {
     updateManualStats: () => updateManualStats(),
     setIconColor: value => setIconColor(value),
     setIconPosition: value => setIconPosition(value),
-    toggleSnap: value => toggleSnap(value)
+    toggleSnap: value => toggleSnap(value),
+    setIconSize: value => setIconSize(value)
 };
 
 function setupActionHandlers() {
@@ -111,6 +112,12 @@ function setupActionHandlers() {
     document.addEventListener('input', (e) => {
         if (e.target.classList && e.target.classList.contains('field-error') && e.target.value.trim()) {
             setFieldError(e.target, false);
+        }
+
+        // Controls that should act while they are being moved (sliders) use data-input
+        const live = e.target.closest ? e.target.closest('[data-input]') : null;
+        if (live && CHANGE_ACTIONS[live.dataset.input]) {
+            CHANGE_ACTIONS[live.dataset.input](live.value);
         }
     });
 
@@ -160,6 +167,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupStyleOptionListeners();
     setupEmojiPicker();
     updateLabelPreview();
+    loadReturnIcon();
 
     // Re-center preview text after fonts and layout are fully loaded
     setTimeout(() => updateLabelPreview(), 100);
@@ -179,6 +187,9 @@ function forgetSavedData() {
     updateAddressesList();
     cancelPreview();
     clearReturnForm();
+    // The icon or image chosen for return labels goes too
+    selectIcon('none');
+    clearSavedReturnIcon();
     try {
         [STORAGE_KEY, UPLOAD_STORAGE_KEY, RETURN_STORAGE_KEY].forEach(key => localStorage.removeItem(key));
     } catch (e) {

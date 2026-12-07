@@ -3,6 +3,7 @@
 // Update the label preview
 function updateLabelPreview() {
     scheduleSheetPreview();
+    saveReturnIconSoon();
     const preview = document.getElementById('labelPreview');
     const previewText = document.getElementById('previewText');
     const previewIcon = document.getElementById('previewIcon');
@@ -68,21 +69,23 @@ function updateLabelPreview() {
     if (hasIcon) {
         previewIcon.style.display = 'flex';
 
-        // Calculate icon size (similar to PDF logic)
-        const iconSize = Math.min(template.height * 0.6, template.width * 0.2, 0.5) * PREVIEW_SCALE;
-        previewIcon.style.width = iconSize + 'px';
-        previewIcon.style.height = iconSize + 'px';
+        // Icon box, the same as in the PDF
+        const iconBox = getIconBoxSize(template);
+        const iconW = iconBox.width * PREVIEW_SCALE;
+        const iconH = iconBox.height * PREVIEW_SCALE;
+        previewIcon.style.width = iconW + 'px';
+        previewIcon.style.height = iconH + 'px';
 
         // Center icon vertically - this must match PDF calculation exactly
-        const verticalCenter = (labelHeight / 2) - (iconSize / 2);
+        const verticalCenter = (labelHeight - iconH) / 2;
 
         if (useCustomIconPosition) {
             // Use custom dragged position
-            let iconLeft = iconPosX * labelWidth - iconSize / 2;
-            let iconTop = iconPosY * labelHeight - iconSize / 2;
+            let iconLeft = iconPosX * labelWidth - iconW / 2;
+            let iconTop = iconPosY * labelHeight - iconH / 2;
             // Constrain to label bounds with padding (matching PDF behavior)
-            iconLeft = Math.max(sidePadding, Math.min(labelWidth - sidePadding - iconSize, iconLeft));
-            iconTop = Math.max(edgePadding, Math.min(labelHeight - edgePadding - iconSize, iconTop));
+            iconLeft = Math.max(sidePadding, Math.min(labelWidth - sidePadding - iconW, iconLeft));
+            iconTop = Math.max(edgePadding, Math.min(labelHeight - edgePadding - iconH, iconTop));
             previewIcon.style.left = iconLeft + 'px';
             previewIcon.style.top = iconTop + 'px';
         } else {
@@ -92,7 +95,7 @@ function updateLabelPreview() {
                 previewIcon.style.left = sidePadding + 'px';
                 previewIcon.style.top = verticalCenter + 'px';
             } else {
-                previewIcon.style.left = (labelWidth - iconSize - sidePadding) + 'px';
+                previewIcon.style.left = (labelWidth - iconW - sidePadding) + 'px';
                 previewIcon.style.top = verticalCenter + 'px';
             }
         }
@@ -100,7 +103,7 @@ function updateLabelPreview() {
         // Update icon content
         if (selectedIcon === 'emoji' && currentEmoji) {
             previewIconContent.textContent = currentEmoji;
-            previewIconContent.style.fontSize = (iconSize * 0.8) + 'px';
+            previewIconContent.style.fontSize = (iconH * 0.8) + 'px';
         } else if (selectedIcon === 'custom' && customIconData) {
             previewIconContent.innerHTML = `<img src="${customIconData}" style="width:100%;height:100%">`;
         } else if (PRESET_ICONS[selectedIcon]) {
@@ -118,7 +121,7 @@ function updateLabelPreview() {
         // Update text position based on icon location
         const iconLeft = parseFloat(previewIcon.style.left) || 0;
         const iconTop = parseFloat(previewIcon.style.top) || 0;
-        updatePreviewTextPosition(iconLeft, iconTop, iconSize, labelWidth, labelHeight);
+        updatePreviewTextPosition(iconLeft, iconTop, iconW, iconH, labelWidth, labelHeight);
     } else {
         previewIcon.style.display = 'none';
         iconPositionInfo.textContent = 'Icon: Not selected';
@@ -206,7 +209,9 @@ function setupIconDragDrop() {
     function handleDragMove(clientX, clientY) {
         const rect = labelPreview.getBoundingClientRect();
         const template = TEMPLATES[currentTemplate];
-        const iconSize = Math.min(template.height * 0.6, template.width * 0.2, 0.5) * PREVIEW_SCALE;
+        const iconBox = getIconBoxSize(template);
+        const iconW = iconBox.width * PREVIEW_SCALE;
+        const iconH = iconBox.height * PREVIEW_SCALE;
 
         // Calculate new position
         let newX = iconStartX + (clientX - startX);
@@ -217,22 +222,22 @@ function setupIconDragDrop() {
         const sidePadding = Math.round(LABEL_SIDE_PADDING * PREVIEW_SCALE);
 
         // Constrain to label bounds with padding (matching PDF behavior)
-        newX = Math.max(sidePadding, Math.min(rect.width - sidePadding - iconSize, newX));
-        newY = Math.max(edgePadding, Math.min(rect.height - edgePadding - iconSize, newY));
+        newX = Math.max(sidePadding, Math.min(rect.width - sidePadding - iconW, newX));
+        newY = Math.max(edgePadding, Math.min(rect.height - edgePadding - iconH, newY));
 
         // Minimum text width to prevent wrapping (40% of label width)
         const minTextWidth = rect.width * 0.4;
         const currentIconPadding = iconTextPadding;
 
         // Calculate where the icon center will be
-        const iconCenterX = newX + iconSize / 2;
+        const iconCenterX = newX + iconW / 2;
         const labelCenterX = rect.width / 2;
 
         // If icon is on left side, limit how far right it can go
         if (iconCenterX < labelCenterX) {
             const maxIconRight = rect.width - sidePadding - minTextWidth - currentIconPadding;
-            if (newX + iconSize > maxIconRight) {
-                newX = maxIconRight - iconSize;
+            if (newX + iconW > maxIconRight) {
+                newX = maxIconRight - iconW;
             }
         }
         // If icon is on right side, limit how far left it can go
@@ -244,24 +249,24 @@ function setupIconDragDrop() {
         }
 
         // Re-apply edge constraints after text width constraints
-        newX = Math.max(sidePadding, Math.min(rect.width - sidePadding - iconSize, newX));
+        newX = Math.max(sidePadding, Math.min(rect.width - sidePadding - iconW, newX));
 
         // Calculate center of icon (update after constraints)
-        const finalIconCenterX = newX + iconSize / 2;
-        const iconCenterY = newY + iconSize / 2;
+        const finalIconCenterX = newX + iconW / 2;
+        const iconCenterY = newY + iconH / 2;
         const labelCenterY = rect.height / 2;
 
         // Snap to center horizontally (only if snap is enabled)
         let snappedH = false;
         if (snapEnabled && Math.abs(finalIconCenterX - labelCenterX) < SNAP_THRESHOLD) {
-            newX = labelCenterX - iconSize / 2;
+            newX = labelCenterX - iconW / 2;
             snappedH = true;
         }
 
         // Snap to center vertically (only if snap is enabled)
         let snappedV = false;
         if (snapEnabled && Math.abs(iconCenterY - labelCenterY) < SNAP_THRESHOLD) {
-            newY = labelCenterY - iconSize / 2;
+            newY = labelCenterY - iconH / 2;
             snappedV = true;
         }
 
@@ -274,8 +279,8 @@ function setupIconDragDrop() {
         previewIcon.style.top = newY + 'px';
 
         // Store as percentage (center of icon)
-        iconPosX = (newX + iconSize / 2) / rect.width;
-        iconPosY = (newY + iconSize / 2) / rect.height;
+        iconPosX = (newX + iconW / 2) / rect.width;
+        iconPosY = (newY + iconH / 2) / rect.height;
         useCustomIconPosition = true;
 
         // Update position info
@@ -289,12 +294,13 @@ function setupIconDragDrop() {
         }
 
         // Update text positioning based on icon location
-        updatePreviewTextPosition(newX, newY, iconSize, rect.width, rect.height);
+        updatePreviewTextPosition(newX, newY, iconW, iconH, rect.width, rect.height);
     }
 
     function handleDragEnd() {
         if (isDragging) {
             isDragging = false;
+            saveReturnIconSoon();
             previewIcon.classList.remove('dragging');
             // Hide snap lines
             if (snapLineV) snapLineV.classList.remove('visible');
@@ -341,15 +347,15 @@ function setupIconDragDrop() {
 }
 
 // Update text position in preview based on icon location
-function updatePreviewTextPosition(iconX, iconY, iconSize, labelWidth, labelHeight) {
+function updatePreviewTextPosition(iconX, iconY, iconW, iconH, labelWidth, labelHeight) {
     const previewText = document.getElementById('previewText');
     if (!previewText) return;
 
     const template = TEMPLATES[currentTemplate];
-    const iconRight = iconX + iconSize;
-    const iconBottom = iconY + iconSize;
-    const iconCenterX = iconX + iconSize / 2;
-    const iconCenterY = iconY + iconSize / 2;
+    const iconRight = iconX + iconW;
+    const iconBottom = iconY + iconH;
+    const iconCenterX = iconX + iconW / 2;
+    const iconCenterY = iconY + iconH / 2;
 
     // Match PDF padding exactly: 0.06 inches * 96 DPI = ~6px
     const edgePadding = Math.round(0.06 * PREVIEW_SCALE);
@@ -377,6 +383,8 @@ function updatePreviewTextPosition(iconX, iconY, iconSize, labelWidth, labelHeig
 
     // Apply horizontal positions first so we can measure text height
     previewText.style.position = 'absolute';
+    previewText.style.textAlign = 'left';
+    previewText.style.maxWidth = '';
     previewText.style.left = textLeft + 'px';
     previewText.style.width = textWidth + 'px';
     previewText.style.top = '0px';

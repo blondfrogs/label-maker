@@ -19,6 +19,7 @@ function selectIcon(iconName) {
     // If selecting a preset icon, clear custom icon and emoji
     if (iconName !== 'custom') {
         customIconData = null;
+        customIconAspect = 1;
         document.getElementById('customIconName').textContent = '';
         document.getElementById('clearCustomIcon').style.display = 'none';
     }
@@ -70,7 +71,23 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 // Icons are drawn to a square canvas this many pixels wide before going into
 // the PDF. Icons print at most half an inch wide, so this is 800 dpi or better.
-const ICON_RASTER_SIZE = 400;
+const ICON_RASTER_SIZE = 600;
+
+// Width and height of the icon on a label, in inches. Preset icons and emoji
+// are square; an uploaded image keeps its own shape. The Size slider scales
+// it, but it never takes more than 45% of the label's width or runs into the
+// top and bottom edges.
+function getIconBoxSize(template) {
+    const base = Math.min(template.height * 0.6, template.width * 0.2, 0.5) * iconSizeFactor;
+    const aspect = selectedIcon === 'custom' && customIconAspect > 0 ? customIconAspect : 1;
+    let width = aspect >= 1 ? base * aspect : base;
+    let height = aspect >= 1 ? base : base / aspect;
+    // An image much wider or taller than a square gets the normal size on its short side
+    const shrink = Math.min(1, (template.width * 0.45) / width, (template.height - 0.12) / height);
+    width *= shrink;
+    height *= shrink;
+    return { width, height };
+}
 
 function isSvgFile(file) {
     return file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
@@ -95,14 +112,18 @@ function prepareSvgForRaster(svgText) {
         const h = parseFloat(root.getAttribute('height'));
         if (w > 0 && h > 0) root.setAttribute('viewBox', `0 0 ${w} ${h}`);
     }
-    root.setAttribute('width', String(ICON_RASTER_SIZE));
-    root.setAttribute('height', String(ICON_RASTER_SIZE));
+    // Size it by its own shape, longest side ICON_RASTER_SIZE
+    const box = (root.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+    const aspect = box.length === 4 && box[2] > 0 && box[3] > 0 ? box[2] / box[3] : 1;
+    root.setAttribute('width', String(aspect >= 1 ? ICON_RASTER_SIZE : ICON_RASTER_SIZE * aspect));
+    root.setAttribute('height', String(aspect >= 1 ? ICON_RASTER_SIZE / aspect : ICON_RASTER_SIZE));
     return new XMLSerializer().serializeToString(doc);
 }
 
-// Draw an image (SVG, PNG or JPG blob) onto a square transparent canvas,
-// scaled to fit and centred, and return it as a PNG data URL (null on failure).
-function rasterizeImage(blob) {
+// Draw an image (SVG, PNG or JPG blob) onto a transparent canvas of the same
+// shape, longest side ICON_RASTER_SIZE. Resolves to { dataUrl, aspect }
+// (a PNG data URL and width / height), or null on failure.
+function rasterizeImageWithShape(blob) {
     const url = URL.createObjectURL(blob);
     return new Promise((resolve) => {
         const img = new Image();
@@ -114,16 +135,14 @@ function rasterizeImage(blob) {
                 resolve(null);
                 return;
             }
+            const scale = ICON_RASTER_SIZE / Math.max(width, height);
             const canvas = document.createElement('canvas');
-            canvas.width = ICON_RASTER_SIZE;
-            canvas.height = ICON_RASTER_SIZE;
-            const scale = Math.min(ICON_RASTER_SIZE / width, ICON_RASTER_SIZE / height);
-            const drawWidth = width * scale;
-            const drawHeight = height * scale;
+            canvas.width = Math.max(1, Math.round(width * scale));
+            canvas.height = Math.max(1, Math.round(height * scale));
             const ctx = canvas.getContext('2d');
             ctx.imageSmoothingQuality = 'high';
-            ctx.drawImage(img, (ICON_RASTER_SIZE - drawWidth) / 2, (ICON_RASTER_SIZE - drawHeight) / 2, drawWidth, drawHeight);
-            resolve(canvas.toDataURL('image/png'));
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve({ dataUrl: canvas.toDataURL('image/png'), aspect: canvas.width / canvas.height });
         };
         img.onerror = () => {
             URL.revokeObjectURL(url);
@@ -131,6 +150,12 @@ function rasterizeImage(blob) {
         };
         img.src = url;
     });
+}
+
+// The same, when only the picture is needed
+async function rasterizeImage(blob) {
+    const result = await rasterizeImageWithShape(blob);
+    return result ? result.dataUrl : null;
 }
 
 // Handle custom image upload (SVG, PNG or JPG)
@@ -169,8 +194,8 @@ function setupCustomIconUpload() {
                 return;
             }
 
-            const dataUrl = await rasterizeImage(blob);
-            if (!dataUrl) {
+            const image = await rasterizeImageWithShape(blob);
+            if (!image) {
                 showStatus('Could not load that image. Please make sure it is a valid SVG, PNG or JPG file.', 'error');
                 return;
             }
@@ -178,7 +203,8 @@ function setupCustomIconUpload() {
             // A custom image replaces any emoji
             clearEmoji();
 
-            customIconData = dataUrl;
+            customIconData = image.dataUrl;
+            customIconAspect = image.aspect;
             selectedIcon = 'custom';
             useCustomIconPosition = false;
             iconPosX = 0.5;
@@ -200,6 +226,7 @@ function setupCustomIconUpload() {
 // Clear custom icon
 function clearCustomIcon() {
     customIconData = null;
+    customIconAspect = 1;
     selectedIcon = 'none';
     document.getElementById('customIconName').textContent = '';
     document.getElementById('clearCustomIcon').style.display = 'none';

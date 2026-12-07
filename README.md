@@ -35,7 +35,7 @@ Pick one of the tabs:
 
 - **Upload File** - drag and drop a CSV, TSV or Excel file (or click to browse). You can also paste the link to a Google Sheet: in Google Sheets click Share, set General access to "Anyone with the link", copy the link while the tab with your addresses is open, paste it in and click Load. Private sheets cannot be read; download them as CSV or Excel and upload the file instead.
 - **Manual Entry** - type addresses one at a time.
-- **Return Address** - fill in one address to get a full sheet of identical labels, optionally with an icon, emoji or your own image.
+- **Return Address** - fill in one address to get a full sheet of identical labels, optionally with an icon, emoji or your own image (SVG, PNG or JPG). The image keeps its own shape, can be resized with a slider and dragged into place, and is remembered for next time.
 
 Uploaded addresses appear in a review list where each can be edited or deleted. Addresses that look incomplete (no street, no ZIP...) are flagged, and so are duplicates, with a one-click "Remove". "How your columns were read" shows which column was used for each part of the address; if the app had to guess, it opens automatically so you can correct it.
 
@@ -137,6 +137,7 @@ The app's JavaScript is in `js/`, one file per feature, loaded as plain scripts 
 | `settings.js` | Step 2: paper size, template, Skip Labels, font |
 | `return-icons.js` | Return Address tab: icons, emoji, custom image |
 | `return-preview.js` | Return Address tab: the form and single-label preview |
+| `return-icon-memory.js` | Remembering the return-label icon, image, size and position between visits |
 | `duplicates.js` | Finding, flagging and removing duplicate addresses |
 | `address-lists.js` | Review-list rows, the add/edit form and CSV export shared by Upload and Manual |
 | `upload.js` | Upload File tab: loading files and sheets, the column panel, the review list |

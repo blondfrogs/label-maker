@@ -506,6 +506,11 @@
                         </div>
                         <div class="preview-controls" id="previewControls" style="display: none;">
                             <div class="preview-control-row">
+                                <label for="iconSizeSlider">Size:</label>
+                                <input type="range" id="iconSizeSlider" min="50" max="250" step="10" value="100" data-input="setIconSize">
+                                <span id="iconSizeValue" class="icon-size-value">100%</span>
+                            </div>
+                            <div class="preview-control-row">
                                 <label for="iconPosition">Default Position:</label>
                                 <select id="iconPosition" data-change="setIconPosition" data-pass="value">
                                     <option value="left">Left of text</option>
@@ -760,6 +765,7 @@
     <script src="js/settings.js"></script>
     <script src="js/return-icons.js"></script>
     <script src="js/return-preview.js"></script>
+    <script src="js/return-icon-memory.js"></script>
     <script src="js/duplicates.js"></script>
     <script src="js/address-lists.js"></script>
     <script src="js/upload.js"></script>

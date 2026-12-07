@@ -140,7 +140,9 @@ let useCustomIconPosition = false;
 let snapEnabled = true;
 
  // Whether snap-to-center is enabled
-let iconTextPadding = 0;
+let iconTextPadding = 8; // Gap between the icon and the text, in preview pixels (96 per inch)
+let customIconAspect = 1; // Width divided by height of the uploaded image
+let iconSizeFactor = 1; // Icon size chosen with the Size slider (1 = normal)
 
  // No padding between icon and text
 

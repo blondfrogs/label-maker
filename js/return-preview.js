@@ -19,33 +19,16 @@ function updateLabelPreview() {
         preview.style.height = (template.height * PREVIEW_SCALE) + 'px';
     }
 
-    // Update text content from form
-    const title = document.getElementById('returnTitle')?.value || '';
-    const firstName = document.getElementById('returnFirst')?.value || '';
-    const lastName = document.getElementById('returnLast')?.value || '';
-    const suffix = document.getElementById('returnSuffix')?.value || '';
-    const address1 = document.getElementById('returnAddress1')?.value || '123 Main Street';
-    const address2 = document.getElementById('returnAddress2')?.value || '';
-    const city = document.getElementById('returnCity')?.value || 'City';
-    const state = document.getElementById('returnState')?.value || 'State';
-    const postalCode = document.getElementById('returnPostalCode')?.value || '12345';
-
-    // Build name line
-    const nameParts = [title, firstName, lastName, suffix].filter(p => p.trim());
-    const nameText = nameParts.length > 0 ? nameParts.join(' ') : 'Your Name';
-
-    // Build address line
-    const addressText = address2 ? `${address1}, ${address2}` : (address1 || '123 Main Street');
-
-    // Build city line
-    const cityText = `${city || 'City'}, ${state || 'ST'} ${postalCode || '12345'}`;
-
-    // Update text in preview
-    previewText.innerHTML = `
-        <div class="preview-name">${escapeHtml(nameText)}</div>
-        <div class="preview-address">${escapeHtml(addressText)}</div>
-        <div class="preview-city">${escapeHtml(cityText)}</div>
-    `;
+    // The same lines the PDF prints. An empty form shows a made-up address.
+    const typed = readReturnForm();
+    const hasText = Object.values(typed).some(value => typeof value === 'string' && value !== '');
+    const lines = hasText
+        ? getLabelLines(typed)
+        : [{ text: 'Your Name', isBold: true }, { text: '123 Main Street' }]
+            .concat(currentRegion === 'US' ? [{ text: 'City, ST 12345' }] : [{ text: 'TOWN' }, { text: 'AB1 2CD' }]);
+    previewText.innerHTML = lines
+        .map(line => `<div class="${line.isBold ? 'preview-name' : 'preview-address'}">${escapeHtml(line.text)}</div>`)
+        .join('');
 
     // Update font family
     const fontFamily = getSelectedFont();
@@ -157,14 +140,6 @@ function centerPreviewText(textElement, labelHeight) {
         const centeredTop = (labelHeight - textHeight) / 2;
         textElement.style.top = Math.max(0, centeredTop) + 'px';
     }, 10);
-}
-
-// Get start padding based on label height (matches PDF logic)
-function getStartPadding(labelHeight) {
-    if (labelHeight <= 0.5) return 0.06;
-    if (labelHeight <= 1.0) return 0.15;
-    if (labelHeight <= 1.5) return 0.2;
-    return 0.25;
 }
 
 // Reset icon position to default
@@ -458,34 +433,33 @@ function loadReturnAddressFromStorage() {
     }
 }
 
-// Get return address from form
-function getReturnAddressFromForm() {
-    const firstName = document.getElementById('returnFirst').value.trim();
-    const lastName = document.getElementById('returnLast').value.trim();
-    const address1 = document.getElementById('returnAddress1').value.trim();
-    const city = document.getElementById('returnCity').value.trim();
-    const state = document.getElementById('returnState').value.trim();
-    const postalCode = document.getElementById('returnPostalCode').value.trim();
+// Everything typed into the return address form, complete or not
+function readReturnForm() {
+    const text = id => document.getElementById(id).value.trim();
+    return {
+        title: text('returnTitle'),
+        firstName: text('returnFirst'),
+        lastName: text('returnLast'),
+        suffix: text('returnSuffix'),
+        address1: text('returnAddress1'),
+        address2: text('returnAddress2'),
+        address2SameLine: document.getElementById('returnAddress2SameLine').checked,
+        city: text('returnCity'),
+        state: text('returnState'),
+        postalCode: text('returnPostalCode'),
+        country: text('returnCountry')
+    };
+}
 
-    // For return address: First name is optional (allows "The Smith Family" style)
-    // State/County is also optional (supports international addresses)
-    if (!lastName || !address1 || !city || !postalCode) {
+// The return address, or null while a required part is missing.
+// First name is optional (allows "The Smith Family" style) and so is
+// State/County (supports international addresses).
+function getReturnAddressFromForm() {
+    const address = readReturnForm();
+    if (!address.lastName || !address.address1 || !address.city || !address.postalCode) {
         return null;
     }
-
-    return {
-        title: document.getElementById('returnTitle').value.trim(),
-        firstName,
-        lastName,
-        suffix: document.getElementById('returnSuffix').value.trim(),
-        address1,
-        address2: document.getElementById('returnAddress2').value.trim(),
-        address2SameLine: document.getElementById('returnAddress2SameLine').checked,
-        city,
-        state,
-        postalCode,
-        country: document.getElementById('returnCountry').value.trim()
-    };
+    return address;
 }
 
 // Clear return address form

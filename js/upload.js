@@ -14,7 +14,7 @@ function loadUploadedAddressesFromStorage() {
     try {
         const saved = localStorage.getItem(UPLOAD_STORAGE_KEY);
         if (saved) {
-            previewAddresses = JSON.parse(saved);
+            previewAddresses = cleanStoredAddresses(JSON.parse(saved));
             if (previewAddresses.length > 0) {
                 showPreview(previewAddresses);
                 showStatus(`Restored ${previewAddresses.length} uploaded address${previewAddresses.length !== 1 ? 'es' : ''} from your last session.`, 'success');
@@ -72,7 +72,18 @@ fileInput.addEventListener('change', (e) => {
     if (e.target.files.length > 0) {
         handleFile(e.target.files[0]);
     }
+    // Browsers do not report a change when the same file is chosen again, so
+    // forget the choice: a file that was corrected and saved can be re-loaded
+    fileInput.value = '';
 });
+
+// A file dropped beside the drop zone would otherwise make the browser leave
+// this page to open it
+for (const type of ['dragover', 'drop']) {
+    window.addEventListener(type, (e) => {
+        if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) e.preventDefault();
+    });
+}
 
 // ---------- "How your columns were read" panel ----------
 
@@ -278,7 +289,7 @@ async function handleFile(file) {
             }
             rows = spreadsheetToRows(await file.arrayBuffer());
         } else {
-            rows = parseDelimited(await file.text());
+            rows = parseDelimited(await readTextFile(file));
         }
 
         useLoadedRows(rows, 'file');
@@ -372,9 +383,10 @@ function editUploadAddress(index) {
         document.getElementById('uploadEditAddress2').value = '';
         document.getElementById('uploadEditAddress2SameLine').checked = false;
         document.getElementById('uploadEditAddress2Option').style.display = 'none';
-        document.getElementById('uploadEditCity').value = addr.cityStateZip || '';
-        document.getElementById('uploadEditState').value = '';
-        document.getElementById('uploadEditPostalCode').value = '';
+        const place = splitCityStateZip(addr.cityStateZip);
+        document.getElementById('uploadEditCity').value = place.city;
+        document.getElementById('uploadEditState').value = place.state;
+        document.getElementById('uploadEditPostalCode').value = place.postalCode;
         document.getElementById('uploadEditCountry').value = '';
     }
 

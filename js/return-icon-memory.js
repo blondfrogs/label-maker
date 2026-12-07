@@ -77,7 +77,7 @@ function loadReturnIcon() {
             preloadIcons();
         }
 
-        if (saved.icon === 'custom' && typeof saved.image === 'string' && saved.image.startsWith('data:image/png;base64,')) {
+        if (saved.icon === 'custom' && typeof saved.image === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(saved.image)) {
             customIconData = saved.image;
             customIconAspect = saved.imageAspect > 0 ? Number(saved.imageAspect) : 1;
             selectedIcon = 'custom';

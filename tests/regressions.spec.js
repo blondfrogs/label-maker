@@ -1,4 +1,4 @@
-// One test for each problem found by the two code reviews of 6 December 2026.
+// One test for each problem found by the three code reviews of 6 December 2026.
 const { test, expect, csvFile, fillReturnAddress, download } = require('./helpers');
 
 const CSV = 'Fullname,Address,City,State,Zip\nJohn Smith,123 Main St,New York,NY,10001\nJane Doe,456 Oak Ave,Boston,MA,02101\nAnn Lee,1 Elm St,Provo,UT,84601\n';
@@ -334,4 +334,122 @@ test('missing-field highlights are cleared when the form is cancelled or reused'
     await items(page).nth(1).locator('.btn-edit').click();
     await expect(page.locator('#uploadEditPostalCode')).toHaveValue('84401');
     await expect(page.locator('#uploadEditForm .field-error')).toHaveCount(0);
+});
+
+// ---------- Third review ----------
+
+test('the same file can be chosen again after it has been corrected', async ({ page }) => {
+    await page.setInputFiles('#fileInput', csvFile(CSV));
+    await expect(items(page)).toHaveCount(3);
+    // Browsers only report a change when the choice differs, so the choice must be forgotten
+    expect(await page.inputValue('#fileInput')).toBe('');
+});
+
+test('CSV files saved by Excel on Windows keep their accented letters', async ({ page }) => {
+    const windows1252 = Buffer.from('Fullname,Address,City,State,Zip\nJos\xe9 M\xfcller,1 Rue Caf\xe9,Qu\xe9bec,QC,10001\n', 'latin1');
+    await page.setInputFiles('#fileInput', { name: 'excel.csv', mimeType: 'text/csv', buffer: windows1252 });
+    await expect(items(page).first()).toContainText('José Müller');
+    await expect(items(page).first()).toContainText('1 Rue Café');
+
+    // Excel's "Unicode Text" (UTF-16 with tabs) and ordinary UTF-8 still work
+    const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Fullname\tAddress\tCity\tState\tZip\nZoë Brontë\t2 High St\tLeeds\tWY\t10002\n', 'utf16le')]);
+    await page.setInputFiles('#fileInput', { name: 'unicode.txt', mimeType: 'text/plain', buffer: utf16 });
+    await expect(items(page).first()).toContainText('Zoë Brontë');
+    await page.setInputFiles('#fileInput', csvFile('Fullname,Address,City,State,Zip\nŁukasz Żak,3 Low St,Kraków,MA,10003\n'));
+    await expect(items(page).first()).toContainText('Łukasz Żak');
+});
+
+test('with the icon in the middle at the top, the whole address fits underneath it', async ({ page }) => {
+    await fillReturnAddress(page);
+    const result = await page.evaluate(async () => {
+        selectIcon('heart');
+        useCustomIconPosition = true;
+        iconPosX = 0.5;
+        iconPosY = 0.1;
+        const ops = [];
+        const pdf = await generateLabelsPDF(getPrintList('return').slice(0, 1), { drawOps: ops, withIcon: true });
+        return { image: ops.find(op => op.type === 'image'), text: ops.filter(op => op.type === 'text'), note: pdf.fontNote };
+    });
+    expect(result.text.map(op => op.text)).toEqual(['Smith Family', '9 Oak Rd', 'Ogden, UT 84401']);
+    expect(result.note).toBe('');
+    // The top of the first line is below the icon, and the last line is on the label (0.5" to 1.5")
+    expect(result.text[0].y - result.text[0].size / 72).toBeGreaterThanOrEqual(result.image.y + result.image.height);
+    expect(result.text[2].y).toBeLessThan(1.5 - 0.06);
+});
+
+test('the return label preview shows the lines that will be printed', async ({ page }) => {
+    await page.click('#tab-return');
+    const previewLines = async () => (await page.locator('#previewText').innerText()).split('\n');
+    // Nothing typed yet: a made-up address
+    expect(await previewLines()).toEqual(['Your Name', '123 Main Street', 'City, ST 12345']);
+
+    await page.click('#regionUK');
+    await fillReturnAddress(page, { Address2: 'Flat 2', City: 'London', State: '', PostalCode: 'sw1a 2aa' });
+    const printed = await page.evaluate(async () => {
+        const ops = [];
+        await generateLabelsPDF(getPrintList('return').slice(0, 1), { drawOps: ops });
+        return ops.map(op => op.text);
+    });
+    expect(printed).toEqual(['Smith Family', '9 Oak Rd', 'Flat 2', 'LONDON', 'SW1A 2AA']);
+    expect(await previewLines()).toEqual(printed);
+
+    // "Same line" joins the two address lines in both
+    await page.check('#returnAddress2SameLine');
+    expect(await previewLines()).toEqual(['Smith Family', '9 Oak Rd Flat 2', 'LONDON', 'SW1A 2AA']);
+});
+
+test('the country is left off at home and printed on its own line for mail abroad', async ({ page }) => {
+    const printed = await page.evaluate(async () => {
+        const list = parseData(
+            'First Name,Last Name,Address 1,City,State,Zip,Country\n' +
+            'Ann,Lee,1 Main St,Boston,MA,02101,United States\n' +
+            'Cy,Ng,2 Main St,Boston,MA,02101,U.S.A.\n' +
+            'Bo,Li,10 High St,London,,SW1A 2AA,United Kingdom');
+        const ops = [];
+        await generateLabelsPDF(list, { drawOps: ops });
+        return ops.map(op => op.text);
+    });
+    expect(printed).toEqual([
+        'Ann Lee', '1 Main St', 'Boston, MA 02101',
+        'Cy Ng', '2 Main St', 'Boston, MA 02101',
+        'Bo Li', '10 High St', 'London SW1A 2AA', 'UNITED KINGDOM'
+    ]);
+});
+
+test('editing an address from a three-column file fills in the city, state and ZIP', async ({ page }) => {
+    await page.setInputFiles('#fileInput', csvFile('Fullname,Address,City State Zip\nJohn Smith,123 Main St,"New York, NY 10001"\n'));
+    await items(page).first().locator('.btn-edit').click();
+    await expect(page.locator('#uploadEditCity')).toHaveValue('New York');
+    await expect(page.locator('#uploadEditState')).toHaveValue('NY');
+    await expect(page.locator('#uploadEditPostalCode')).toHaveValue('10001');
+    // So it can be saved straight away
+    await page.click('#uploadEditForm [data-click="saveAddress"]');
+    await expect(page.locator('#status')).toContainText('Address updated');
+
+    const split = await page.evaluate(() => ['Salt Lake City UT 84101-1234', 'London SW1A 2AA', 'Santa Fe 87501', 'Somewhere'].map(value => Object.values(splitCityStateZip(value))));
+    expect(split).toEqual([['Salt Lake City', 'UT', '84101-1234'], ['London', '', 'SW1A 2AA'], ['Santa Fe', '', '87501'], ['Somewhere', '', '']]);
+});
+
+test('damaged saved addresses are ignored instead of breaking the page', async ({ page }) => {
+    await page.evaluate(() => {
+        localStorage.setItem('labelMakerAddresses', '{"not":"a list"}');
+        localStorage.setItem('labelMakerUploadedAddresses', '[null, 5, {"firstName":"Ann","lastName":"Lee","address1":"1 Elm St","city":"Provo","postalCode":"84601","country":7}, {"firstName":"Bo","lastName":"Li","address1":"2 Elm St","city":"Provo","postalCode":"84601"}]');
+    });
+    await page.reload();
+    // The one sound uploaded address is kept
+    await expect(items(page)).toHaveCount(1);
+    await expect(items(page).first()).toContainText('Bo Li');
+    // And the manual list still works
+    await page.click('#tab-manual');
+    await addManual(page);
+    await expect(page.locator('#manualAddressesList .preview-item')).toHaveCount(1);
+});
+
+test('a file dropped beside the drop zone does not make the browser leave the page', async ({ page }) => {
+    const prevented = await page.evaluate(() => {
+        const data = new DataTransfer();
+        data.items.add(new File(['a,b'], 'addresses.csv', { type: 'text/csv' }));
+        return ['dragover', 'drop'].map(type => !document.body.dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true })));
+    });
+    expect(prevented).toEqual([true, true]);
 });

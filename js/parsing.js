@@ -170,6 +170,21 @@ function splitCityState(value) {
     return [value, ''];
 }
 
+// Split a combined "City, ST 12345" or "Town AB1 2CD" value into
+// { city, state, postalCode }. Whatever cannot be recognised stays in city.
+function splitCityStateZip(value) {
+    const text = (value || '').trim();
+    // Capitals only for the state, so that "Santa Fe 87501" keeps its city whole
+    const withState = text.match(/^(.+?)[,\s]+([A-Z]{2})[,\s]+(\d{5}(?:-\d{4})?)$/);
+    if (withState) return { city: withState[1].trim(), state: withState[2], postalCode: withState[3] };
+    const withCode = text.match(/^(.+?)[,\s]+(\d{5}(?:-\d{4})?|[A-Za-z]{1,2}\d[A-Za-z\d]?\s*\d[A-Za-z]{2})$/);
+    if (withCode) {
+        const [city, state] = splitCityState(withCode[1].trim());
+        return { city, state, postalCode: withCode[2] };
+    }
+    return { city: text, state: '', postalCode: '' };
+}
+
 // True if a row reads like an address rather than a row of headings: it has
 // a US ZIP code, a UK postcode or a house number in it.
 function looksLikeAddressRow(row) {
@@ -306,6 +321,19 @@ function addressProblems(address) {
     return problems;
 }
 
+// True when a country is the one the labels are being posted in, so it is
+// not printed: the United States for US labels, the United Kingdom otherwise.
+function isDomesticCountry(country) {
+    const name = (country || '').trim().toLowerCase().replace(/\./g, '').replace(/\s+/g, ' ');
+    const domestic = currentRegion === 'US'
+        ? ['', 'us', 'usa', 'united states', 'united states of america']
+        : ['', 'uk', 'gb', 'united kingdom', 'great britain'];
+    return domestic.includes(name);
+}
+
+// The parts of an address as they are printed. location is the whole last
+// line ("Boston, MA 02101", plus the country for mail going abroad);
+// cityLine is the same without the country.
 function formatAddressForLabel(addressData) {
     // Check if this is the new format (has firstName field) or old format
     if (addressData.firstName !== undefined) {
@@ -338,12 +366,11 @@ function formatAddressForLabel(addressData) {
             locationParts.push(state);
         }
         if (postalCode) locationParts.push(postalCode);
-        if (country && country.toUpperCase() !== 'USA' && country.toUpperCase() !== 'US') {
-            locationParts.push(country);
-        }
-        const location = locationParts.join(' ');
+        const cityLine = locationParts.join(' ');
+        const abroad = country && !isDomesticCountry(country);
+        const location = abroad ? (cityLine + ' ' + country).trim() : cityLine;
 
-        return { fullname, addressLine1, addressLine2, address2SameLine, location, city, state, postalCode, country };
+        return { fullname, addressLine1, addressLine2, address2SameLine, location, cityLine, city, state, postalCode, country };
     } else {
         // Old format - use as-is for backward compatibility
         return {
@@ -352,6 +379,7 @@ function formatAddressForLabel(addressData) {
             addressLine2: '',
             address2SameLine: false,
             location: addressData.cityStateZip || '',
+            cityLine: addressData.cityStateZip || '',
             city: '',
             state: '',
             postalCode: '',
@@ -361,6 +389,20 @@ function formatAddressForLabel(addressData) {
 }
 
 const MAX_SPREADSHEET_BYTES = 10 * 1024 * 1024;
+
+// Read a text file (CSV, TSV). Most are UTF-8, but Excel on Windows saves
+// "CSV (Comma delimited)" in the Windows-1252 character set and "Unicode
+// Text" as UTF-16; read as UTF-8 those would turn José into Jos\uFFFD.
+async function readTextFile(file) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+    if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
+    try {
+        return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch (e) {
+        return new TextDecoder('windows-1252').decode(bytes);
+    }
+}
 
 // True for Excel workbooks (.xlsx/.xls), judged by name or by the file's first bytes
 async function isSpreadsheetFile(file) {

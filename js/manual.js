@@ -14,7 +14,7 @@ function loadAddressesFromStorage() {
     try {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) {
-            manualAddresses = JSON.parse(saved);
+            manualAddresses = cleanStoredAddresses(JSON.parse(saved));
             updateAddressesList();
             if (manualAddresses.length > 0) {
                 showStatus(`Restored ${manualAddresses.length} saved address${manualAddresses.length !== 1 ? 'es' : ''} from your last session.`, 'success');
@@ -151,11 +151,10 @@ function editManualAddress(index) {
         document.getElementById('manualAddress2').value = '';
         document.getElementById('manualAddress2SameLine').checked = false;
         document.getElementById('address2Option').style.display = 'none';
-        // Parse cityStateZip - try to split
-        const csz = addr.cityStateZip || '';
-        document.getElementById('manualCity').value = csz;
-        document.getElementById('manualState').value = '';
-        document.getElementById('manualPostalCode').value = '';
+        const place = splitCityStateZip(addr.cityStateZip);
+        document.getElementById('manualCity').value = place.city;
+        document.getElementById('manualState').value = place.state;
+        document.getElementById('manualPostalCode').value = place.postalCode;
         document.getElementById('manualCountry').value = '';
     }
 

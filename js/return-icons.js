@@ -296,14 +296,15 @@ function setEmojiPickerOpen(open) {
 
 // First emoji in a piece of typed or pasted text ('' if there is none)
 function firstEmoji(text) {
-    const isEmoji = part => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(part);
+    // Pictographs, flags, and keycaps such as 1️⃣ (a digit, # or * followed by U+20E3)
+    const isEmoji = part => /\p{Extended_Pictographic}|\p{Regional_Indicator}|[0-9#*]\uFE0F?\u20E3/u.test(part);
     if (typeof Intl !== 'undefined' && Intl.Segmenter) {
         for (const { segment } of new Intl.Segmenter().segment(text)) {
             if (isEmoji(segment)) return segment;
         }
         return '';
     }
-    const match = text.match(/\p{Extended_Pictographic}\uFE0F?/u);
+    const match = text.match(/\p{Extended_Pictographic}\uFE0F?|[0-9#*]\uFE0F?\u20E3/u);
     return match ? match[0] : '';
 }
 

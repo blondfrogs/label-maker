@@ -56,6 +56,7 @@ function removeDuplicates(kind) {
     const kept = addresses.filter((address, index) => !duplicates.has(index));
     if (kind === 'upload') {
         previewAddresses = kept;
+        uploadListEdited = true;
         saveUploadedAddressesToStorage();
         renderUploadPreviewList();
     } else {

@@ -39,6 +39,17 @@ function saveReturnIcon() {
     }
 }
 
+// Back to no icon, black, normal size, left of the text
+function resetReturnIcon() {
+    selectIcon('none');
+    setIconColor('#000000');
+    document.getElementById('iconColor').value = '#000000';
+    iconSizeFactor = 1;
+    document.getElementById('iconSizeSlider').value = 100;
+    document.getElementById('iconPosition').value = 'left';
+    updateIconSizeLabel();
+}
+
 function clearSavedReturnIcon() {
     clearTimeout(returnIconSaveTimer);
     try {

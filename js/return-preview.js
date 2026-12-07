@@ -416,6 +416,10 @@ function setupReturnAddressPreviewListeners() {
             el.addEventListener('input', updateLabelPreview);
         }
     });
+
+    // The "same line" checkbox changes the number of lines on the label
+    const sameLine = document.getElementById('returnAddress2SameLine');
+    if (sameLine) sameLine.addEventListener('change', updateLabelPreview);
 }
 
 // Save return address to localStorage

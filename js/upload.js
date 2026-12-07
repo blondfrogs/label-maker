@@ -98,9 +98,14 @@ let uploadedRows = null;
 
 let uploadedColumns = null;
 
+// True once the user has edited, deleted or de-duplicated the uploaded list,
+// because re-reading the file with other columns would undo that work
+let uploadListEdited = false;
+
 function setUploadedRows(rows) {
     const panel = document.getElementById('columnMap');
     uploadedRows = rows;
+    uploadListEdited = false;
     if (!rows) {
         uploadedColumns = null;
         if (panel) panel.hidden = true;
@@ -155,6 +160,11 @@ function renderColumnMap(guessed) {
         showExample();
 
         select.addEventListener('change', () => {
+            if (uploadListEdited && !confirm('Changing a column re-reads your file and undoes the edits, deletions and duplicate removals you made in the list below. Continue?')) {
+                // Put the dropdown back as it was
+                select.value = uploadedColumns[field] === undefined ? '' : String(uploadedColumns[field]);
+                return;
+            }
             if (select.value === '') delete uploadedColumns[field];
             else uploadedColumns[field] = Number(select.value);
             showExample();
@@ -175,6 +185,7 @@ function applyColumnMap() {
     if (isEditing && editingSource === 'upload') cancelEdit();
 
     previewAddresses = parseRows(uploadedRows, uploadedColumns);
+    uploadListEdited = false;
     saveUploadedAddressesToStorage();
     renderUploadPreviewList();
 
@@ -193,6 +204,9 @@ function useLoadedRows(rows, source) {
         showStatus(`No valid addresses found in ${source}. Please check the format.`, 'error');
         return;
     }
+
+    // An edit of the list being replaced must not be saved into the new one
+    if (isEditing && editingSource === 'upload') cancelEdit();
 
     // Store addresses for preview and save to storage
     previewAddresses = addresses;
@@ -404,6 +418,8 @@ function updateUploadEditFormLabels() {
 }
 
 function deleteUploadAddress(index) {
+    // An edit in progress would otherwise be saved over a different row
+    if (isEditing) cancelEdit();
     if (previewAddresses.length === 1) {
         if (confirm('This will remove the last address and cancel the preview. Continue?')) {
             cancelPreview();
@@ -411,6 +427,7 @@ function deleteUploadAddress(index) {
         return;
     }
     previewAddresses.splice(index, 1);
+    uploadListEdited = true;
     saveUploadedAddressesToStorage();
     renderUploadPreviewList();
 }
@@ -440,6 +457,9 @@ function updateUploadPreviewStats() {
         labelCount = labelsPerPage - skipCount; // Full sheet minus skipped
     }
 
+    // Label printers print each address as many times as "Copies" says
+    labelCount *= getRollCopies();
+
     // Total positions needed = skipped + actual labels
     const totalPositions = skipCount + labelCount;
     const totalPages = Math.ceil(totalPositions / labelsPerPage);
@@ -454,6 +474,7 @@ function updateUploadPreviewStats() {
 }
 
 function cancelPreview() {
+    if (isEditing && editingSource === 'upload') cancelEdit();
     previewAddresses = [];
     clearUploadedAddressesFromStorage();
     document.getElementById('previewSection').classList.remove('active');

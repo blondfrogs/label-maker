@@ -317,11 +317,13 @@ function findUnprintableCharacters(pdf, fontName, text) {
 // when some characters could not be handled ('' when all is well).
 // withIcon adds the icon, emoji or image chosen on the Return Address tab;
 // it is only meant for return labels.
-async function generateLabelsPDF(addresses, { drawOps = null, withIcon = false } = {}) {
+// fontFrom is the full list the font should be chosen from when addresses is
+// only one page of it, so a preview of that page matches the whole PDF.
+async function generateLabelsPDF(addresses, { drawOps = null, withIcon = false, fontFrom = null } = {}) {
     const template = TEMPLATES[currentTemplate];
     const { jsPDF } = window.jspdf;
 
-    const labelText = collectLabelText(addresses);
+    const labelText = collectLabelText(fontFrom || addresses);
     const needsUnicodeFont = /[^\u0000-\u00FF]/.test(labelText);
     let fontFamily = getSelectedFont();
     let fontNote = '';
@@ -493,7 +495,10 @@ async function downloadPdf() {
         return;
     }
     const list = getPrintList(source);
-    if (!list) return;
+    if (!list) {
+        showStatus('There is nothing to print yet. Add some addresses in step 1 first.', 'error');
+        return;
+    }
 
     if (source === 'return' && !isSample) saveReturnAddressToStorage();
 

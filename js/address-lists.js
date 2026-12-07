@@ -96,6 +96,7 @@ function saveAddress() {
         if (editingSource === 'upload') {
             // Update the uploaded address at the original index
             previewAddresses[editingIndex] = addressData;
+            uploadListEdited = true;
             saveUploadedAddressesToStorage();
             renderUploadPreviewList();
             showStatus('Address updated successfully.', 'success');
